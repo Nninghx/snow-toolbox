@@ -143,8 +143,8 @@ class TextVideoApp:
         self.text_picker = ft.FilePicker(on_result=self._on_text_picked)
         self.save_picker = ft.FilePicker(on_result=self._on_save_picked)
         self.export_dir_picker = ft.FilePicker(on_result=self._on_export_dir_picked)
-        page.overlay = [self.audio_picker, self.text_picker,
-                        self.save_picker, self.export_dir_picker]
+        page.overlay.extend([self.audio_picker, self.text_picker,
+                             self.save_picker, self.export_dir_picker])
 
         # ----- LEFT PANEL -----
         self.text_input = ft.TextField(
