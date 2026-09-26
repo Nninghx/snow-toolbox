@@ -27,6 +27,7 @@ class PathUtils:
             'PDF工具': 'PDF tool-V4',
             '图片工具': 'Picture tool-V4',
             '音频工具': 'Audio tool-V3',
+            '视频工具': 'Video tool-V4',
             '文件工具': 'File tool-V3',
             '其他工具': 'Other tool-V3',
             'B站辅助工具': 'Station B tool-V3',
@@ -143,6 +144,16 @@ class ToolLauncher:
                 '音频分割器': 'yīn pín fēn gē-V3.py',
                 '音频变速变调': 'yīn pín biàn sù biàn diào-V3.py',
             },
+            '视频工具': {
+                '视频格式转换': 'shì pín gé shì zhuǎn huàn-V3.py',
+                '视频压缩': 'shì pín yā suō-V3.py',
+                '视频剪辑': 'shì pín cái jiǎn-V3.py',
+                '视频合并': 'shì pín hé bìng-V3.py',
+                '视频倒放': 'shì pín dào fàng-V3.py',
+                '视频倍速': 'shì pín bèi sù-V3.py',
+                '视频播放器': 'shì pín bō fàng qì-V3.py',
+                '文字动画视频': 'wén zì dòng huà shì pín-V4.py',
+            },
             '文件工具': {
                 '目录树生成器': 'wén jiàn mù lù shù shēng chéng qì-V3.py',
                 '文件时间修改器': 'wén jiàn shí jiān xiū gǎi qì-V3.py',
@@ -180,6 +191,11 @@ class ToolLauncher:
                 '猜数字小游戏': 'cāishùzì yóuxì-V3.py',
                 '2048': '2048-V3.py',
                 '凹凸拼图游戏': 'āo tū pīn tú yóu xì-V3.py',
+                '扫雷小游戏': 'sǎo léi yóu xì-V3.py',
+                '贪吃蛇小游戏': 'tān chī shé yóu xì-V3.py',
+                '黑白棋小游戏': 'hēi bái qí yóu xì-V3.py',
+                '象棋小游戏': 'xiàng qí yóu xì-V3.py',
+                '跳棋小游戏': 'tiào qí yóu xì-V3.py',
             },
             '下载工具': {
                 'huggingface模型下载器': 'Hugging Face mó xíng xià zǎi qì-V3.py',
@@ -205,6 +221,7 @@ class ToolLauncher:
             'PDF工具': ft.Icons.PICTURE_AS_PDF,
             '图片工具': ft.Icons.IMAGE,
             '音频工具': ft.Icons.AUDIO_FILE,
+            '视频工具': ft.Icons.VIDEOCAM,
             '文件工具': ft.Icons.FOLDER,
             '其他工具': ft.Icons.BUILD,
             'B站辅助工具': ft.Icons.VIDEO_LIBRARY,
@@ -233,7 +250,7 @@ class ToolLauncher:
         page.padding = 16
         page.theme_mode = ft.ThemeMode.LIGHT
 
-        # 设置主窗口图标，提升程序识别度和专业性
+        # 设置主窗口图标
         icon_path = os.path.join(PathUtils.get_base_dir(), 'Image', 'icon.ico')
         if os.path.exists(icon_path):
             page.window.icon = icon_path
