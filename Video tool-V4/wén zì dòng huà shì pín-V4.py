@@ -127,8 +127,8 @@ class TextVideoApp:
     def build(self, page: ft.Page):
         self.page = page
         page.title = "文字动画视频生成器"
-        page.window.width = 1400
-        page.window.height = 900
+        page.window.width = 1280
+        page.window.height = 720
         page.window.center()
         page.padding = 16
         page.theme_mode = ft.ThemeMode.LIGHT
@@ -728,6 +728,27 @@ class TextVideoApp:
             output_path += '.mp4'
         self._start_export_mp4(output_path)
 
+    def _make_progress_cb(self):
+        """创建节流进度回调。
+
+        每帧更新数值，但 page.update() 最多每 0.1s 推送一次，最后一帧强制刷新。
+        避免逐帧全量刷新压垮 Flet 主事件循环，导致进度条卡在 0 不动。
+        """
+        state = {"last": 0.0}
+
+        def progress_cb(current, total):
+            if total <= 0:
+                return
+            self.progress_bar.value = current / total
+            pct = int(current / total * 100)
+            self.progress_text.value = f"导出中... {pct}% ({current}/{total} 帧)"
+            now = time.monotonic()
+            if current >= total - 1 or (now - state["last"]) >= 0.1:
+                state["last"] = now
+                self.page.update()
+
+        return progress_cb
+
     def _start_export_mp4(self, output_path: str):
         """Run MP4 export in background thread."""
         self.is_exporting = True
@@ -758,12 +779,7 @@ class TextVideoApp:
                 )
                 exporter = VideoExporter(renderer, self.audio_path)
 
-                def progress_cb(current, total):
-                    if total > 0:
-                        self.progress_bar.value = current / total
-                        pct = int(current / total * 100)
-                        self.progress_text.value = f"导出中... {pct}% ({current}/{total} 帧)"
-                        self.page.update()
+                progress_cb = self._make_progress_cb()
 
                 ok = exporter.export_mp4(
                     output_path,
@@ -828,12 +844,7 @@ class TextVideoApp:
                 )
                 exporter = VideoExporter(renderer, self.audio_path)
 
-                def progress_cb(current, total):
-                    if total > 0:
-                        self.progress_bar.value = current / total
-                        pct = int(current / total * 100)
-                        self.progress_text.value = f"导出中... {pct}% ({current}/{total} 帧)"
-                        self.page.update()
+                progress_cb = self._make_progress_cb()
 
                 ok = exporter.export_png_sequence(
                     output_dir,
