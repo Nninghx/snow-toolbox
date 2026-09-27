@@ -118,7 +118,7 @@ class VideoExporter:
         # Video encoding
         cmd.extend([
             "-c:v", "libx264",
-            "-preset", "medium",
+            "-preset", "veryfast",
             "-crf", "18",
             "-pix_fmt", "yuv420p",
         ])
