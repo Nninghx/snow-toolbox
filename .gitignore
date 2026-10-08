@@ -23,6 +23,8 @@ architecture.html/
 PDF tool-V3/split_benchmark.py
 Core/Route.txt
 Life Assistance-V3/temp_pools.json
+skills-1.3.1
+superpowers
 # Python
 __pycache__/
 *.py[cod]
@@ -70,3 +72,9 @@ coverage.xml
 *.swo
 *~
 .superpowers/
+
+# 讯飞配音自动化工具：专用登录目录（含登录态，敏感，勿提交）与运行产物
+Life Assistance-V3/.xf_edge_profile/
+Core/msedgedriver.exe
+_xf_test_out/
+_xf_e2e_test.py

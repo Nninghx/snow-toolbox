@@ -15,7 +15,7 @@ from pathlib import Path
 
 
 # ============================================================================
-# PDF 内文字绘制用的项目自带字体（两套互补字库）
+# 项目自带字体（两套互补字库）
 #   Regular  ：常用字库，含常用汉字(0x4E00-0x9FFF)/ASCII/中文标点
 #   RegularL3：生僻字补充库，含康熙部首与 CJK 扩展 B+ 生僻字，不含常用字
 # 两套字体族名相同（Alibaba PuHuiTi 3.0），供 reportlab/fitz 逐字形混排使用。
@@ -36,8 +36,7 @@ def get_project_root_path():
 
 
 def get_pdf_text_font_paths():
-    """返回 PDF 内文字绘制可用的项目自带字体：[(role, Path), ...]，常用库在前、生僻库在后。
-
+    """
     常用库 Regular 为必需，缺失即报错（不静默降级、不回退系统字体）；
     生僻库 RegularL3 为可选增强，缺失时仅跳过（不影响常用文字渲染）。
     """
@@ -54,7 +53,6 @@ def get_pdf_text_font_paths():
 
 class PdfTextFontMixer:
     """按字形覆盖把文本切成 [(role, substring), ...]，供 reportlab/fitz 逐段切换字体绘制。
-
     规则：逐字优先用常用库 Regular；Regular 没有的生僻字用 L3；两者都无覆盖则归入常用库
     （由渲染端映射为 .notdef）。cmap 懒加载并缓存，纯 GUI 工具不会触发字体解析开销。
     """
@@ -74,15 +72,21 @@ class PdfTextFontMixer:
             return self._cmaps
         from fontTools.ttLib import TTFont
         cmaps = []
-        for role, path in self._font_paths:
-            tt = TTFont(str(path))
-            best = None
-            for table in tt['cmap'].tables:
-                if table.isUnicode() and (best is None or len(table.cmap) > len(best.cmap)):
-                    best = table
-            cmaps.append((role, set(best.cmap.keys()) if best is not None else set()))
-            tt.close()
-        self._cmaps = cmaps
+        tt = None
+        try:
+            for role, path in self._font_paths:
+                tt = TTFont(str(path))
+                best = None
+                for table in tt['cmap'].tables:
+                    if table.isUnicode() and (best is None or len(table.cmap) > len(best.cmap)):
+                        best = table
+                cmaps.append((role, set(best.cmap.keys()) if best is not None else set()))
+                tt.close()
+                tt = None
+            self._cmaps = cmaps
+        finally:
+            if tt is not None:
+                tt.close()
         return self._cmaps
 
     def role_for_char(self, ch):
@@ -103,40 +107,28 @@ class PdfTextFontMixer:
             else:
                 runs.append((role, ch))
         return runs
-
-
 class PDFToolBase:
-
     def __init__(self, root):
         """基础初始化：授权检查 -> 窗口图标 -> 字体加载"""
         self.root = root
-
         if not self.check_license():
             messagebox.showerror(
                 "错误",
                 "缺少授权！无法使用！请先获取授权！\n"
             )
             root.destroy()
-            return
-
+            raise RuntimeError("授权验证失败，程序终止")
         self.set_window_icon()
         self.load_font()
-
     def _get_project_root(self):
-        """获取项目根目录"""
-        if getattr(sys, 'frozen', False):
-            # PyInstaller 打包后资源文件位于 _internal/ 子目录（sys._MEIPASS）
-            return Path(sys._MEIPASS)
-        return Path(__file__).resolve().parent.parent
-
+        """获取项目根目录（复用模块级函数，避免重复实现）"""
+        return get_project_root_path()
     def set_window_icon(self):
         """设置应用程序窗口图标"""
         project_root = self._get_project_root()
         image_dir = project_root / "Image"
-
         icon_ico_path = image_dir / "icon.ico"
         icon_png_path = image_dir / "icon.png"
-
         # Windows系统设置应用ID
         if os.name == 'nt':
             try:
@@ -145,7 +137,6 @@ class PDFToolBase:
                 ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(app_id)
             except Exception:
                 pass
-
         # 尝试设置ICO图标
         if icon_ico_path.exists():
             try:
@@ -155,7 +146,6 @@ class PDFToolBase:
                     self.root.iconbitmap(str(icon_ico_path))
                 except Exception:
                     pass
-
         # 尝试设置PNG图标
         if hasattr(self.root, "iconphoto") and icon_png_path.exists():
             try:
@@ -163,13 +153,11 @@ class PDFToolBase:
                 self.root.iconphoto(True, self._icon_image)
             except Exception:
                 pass
-
     def check_license(self):
         """检查授权验证"""
         # 如果通过主程序启动（环境变量已设置），则跳过授权验证
         if os.environ.get('MAIN_APP_AUTHORIZED') == '1':
             return True
-
         try:
             project_root = self._get_project_root()
             core_dir = project_root / "Core"
@@ -182,30 +170,39 @@ class PDFToolBase:
                     timeout=5
                 )
                 return result.returncode == 0
+            return False
         except Exception as e:
             print(f"许可证验证异常: {e}")
             return False
-
     def load_font(self):
         """加载自定义字体并应用到根窗口；失败时直接抛错，不允许回退到 Arial"""
         project_root = self._get_project_root()
         font_path = project_root / "Image" / FONT_REGULAR_NAME
-
         if not font_path.exists():
             raise FileNotFoundError(f"项目自带字体不存在：{font_path}")
-
         try:
             from fontTools.ttLib import TTFont
-
             # 解析字体名称表获取字体族名称
-            tt = TTFont(str(font_path))
-            font_family = 'Arial'
-            for record in tt['name'].names:
-                if record.nameID == 1:  # Font Family
-                    font_family = record.toUnicode()
-                    break
-            tt.close()
-
+            # 优先取 Windows 平台（platID==3）英语（langID==1033）记录，
+            # 避免 Mac 平台名称与 Windows 注册名不匹配
+            tt = None
+            try:
+                tt = TTFont(str(font_path))
+                font_family = None
+                for record in tt['name'].names:
+                    if record.nameID == 1 and record.platformID == 3 and record.langID == 1033:
+                        font_family = record.toUnicode()
+                        break
+                if font_family is None:
+                    for record in tt['name'].names:
+                        if record.nameID == 1:
+                            font_family = record.toUnicode()
+                            break
+                if font_family is None:
+                    raise RuntimeError(f"字体 name 表中未找到 Font Family：{font_path}")
+            finally:
+                if tt is not None:
+                    tt.close()
             # 使用 Windows API 注册字体
             if os.name == 'nt':
                 import ctypes
@@ -213,10 +210,8 @@ class PDFToolBase:
                 ctypes.windll.gdi32.AddFontResourceW(font_path_str)
         except Exception as e:
             raise RuntimeError(f"无法加载项目自带字体：{font_path}，错误：{e}") from e
-
         self.root.option_add("*Font", (font_family, 10))
         self.current_font = (font_family, 10)
-
     def apply_font_to_widgets(self, widgets=None):
         """为指定控件列表应用字体"""
         if widgets is None:

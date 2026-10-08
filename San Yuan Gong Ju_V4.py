@@ -32,6 +32,7 @@ class PathUtils:
             '其他工具': 'Other tool-V3',
             'B站辅助工具': 'Station B tool-V3',
             '计算器工具': 'Calculator tool-V3',
+            '数学工具': 'Math-V4',
             '下载工具': 'Download tool-V3',
             '小游戏': 'Mini-games-V3',
             '生活辅助工具': 'Life Assistance-V3',
@@ -99,13 +100,15 @@ def run_startup_flow():
         raise RuntimeError("启动前置检查失败：项目自带字体不可用")
 
     font_family = current_font[0]
+    icon_path = str(base._get_project_root() / 'Image' / 'icon.ico')
     root.destroy()
-    return True, font_family
+    return font_family, icon_path
 
 class ToolLauncher:
-    def __init__(self, font_family):
+    def __init__(self, font_family, icon_path):
         if not font_family:
             raise RuntimeError("启动器初始化失败：项目自带字体不可用")
+        self.icon_path = icon_path
         self.tools = {
             'PDF工具': {
                 'PDF拆分': 'PDF chāi fēn-V4P.py',
@@ -152,7 +155,7 @@ class ToolLauncher:
                 '视频倒放': 'shì pín dào fàng-V3.py',
                 '视频倍速': 'shì pín bèi sù-V3.py',
                 '视频播放器': 'shì pín bō fàng qì-V3.py',
-                '文字动画视频': 'wén zì dòng huà shì pín-V4.py',
+                '文字动画视频(测试中)': 'wén zì dòng huà shì pín-V4.py',
             },
             '文件工具': {
                 '目录树生成器': 'wén jiàn mù lù shù shēng chéng qì-V3.py',
@@ -167,11 +170,14 @@ class ToolLauncher:
                 '字符频率分析器': 'zìfú pín lǜ fēn xī-V3.py',
                 '内存压缩管理工具': 'nèi cún yā suō guǎn lǐ-V3.py',
                 'VX群聊消息发送': 'VX qúnliáo xiāoxi fāsòng.py',
+                '密码生成器': 'mì mǎ shēng chéng qì-V3.py',
             },
             'B站辅助工具': {
                 '封面与表情包图片批量压缩': 'fēng miàn yǔ biǎo qíng bāo tú piàn yā suō-V3.py',
                 '带货链接分批处理工具': 'dài huò liàn jiē fēn pī chù lǐ-V3.py',
                 '商品链接ID提取': 'shāngpǐn liànjiē ID tíqǔ-V3.py',
+                '本地商品图重命名': 'rename_local_product_images.py',
+                '讯飞配音自动生成': 'xùn fēi pèi yīn shēng chéng qì-V3.py',
             },
             '计算器工具': {
                 '数学和统计计算器': 'shù xué hé tǒng jì jì suàn qì-V3.py',
@@ -185,6 +191,9 @@ class ToolLauncher:
                 '多边形周长计算器': 'Duobian xing zhouchang.py',
                 '圆周率计算器': 'yuán zhōu lǜ jì suàn qì-V3.py',
             },
+            '数学工具': {
+                '九头蛇博弈模拟器': 'jiǔ tóu shé bó yì-V4.py',
+            },
             '小游戏': {
                 '24点小游戏': '24diǎn yóu xì-V3.py',
                 '数独小游戏': 'shù dú yóu xì-V3.py',
@@ -195,12 +204,36 @@ class ToolLauncher:
                 '贪吃蛇小游戏': 'tān chī shé yóu xì-V3.py',
                 '黑白棋小游戏': 'hēi bái qí yóu xì-V3.py',
                 '象棋小游戏': 'xiàng qí yóu xì-V3.py',
+                '国际象棋小游戏': 'guó jì xiàng qí yóu xì-V3.py',
                 '跳棋小游戏': 'tiào qí yóu xì-V3.py',
+                '五子棋小游戏': 'wǔ zǐ qí yóu xì-V3.py',
+                '围棋小游戏': 'wéi qí yóu xì-V3.py',
+                '六贯棋小游戏': 'liù guàn qí yóu xì-V3.py',
+                '俄罗斯方块小游戏': 'é luó sī fāng kuài yóu xì-V3.py',
+                '五彩小泡泡小游戏': 'wǔ cǎi xiǎo pào pào yóu xì-V3.py',
+                '九头蛇小游戏': 'jiǔ tóu shé yóu xì-V3.py',
+                '连连看小游戏': 'lián lián kàn yóu xì-V3.py',
+                '开心消乐小游戏': 'kāi xīn xiāo lè yóu xì-V3.py',
+                '井字棋小游戏': 'jǐng zì qí yóu xì-V3.py',
+                '斗兽棋小游戏': 'dòu shòu qí yóu xì-V3.py',
+                '飞行棋小游戏': 'fēi xíng qí yóu xì-V3.py',
+                '打地鼠小游戏': 'dǎ dì shǔ yóu xì-V3.py',
+                '跑酷小游戏': 'pǎo kù yóu xì-V3.py',
+                '下落跑酷小游戏': 'pà luò pǎo kù yóu xì-V3.py',
+                '飞机大战小游戏': 'fēi jī dà zhàn-V3.py',
+                '华容道小游戏': 'huá róng dào-V3.py',
+                '翻牌记忆小游戏': 'fān pái jì yì-V3.py',
+                '修仙小游戏': 'xiū xiān yóu xì-V3.py',
+                '数织小游戏': 'shù zhī yóu xì-V3.py',
+                '别踩白块小游戏': 'bié cǎi bái kuài-V3.py',
+                '迷宫小游戏': 'mí gōng yóu xì-V3.py',
+                '军棋小游戏': 'jūn qí yóu xì-V3.py',
             },
             '下载工具': {
                 'huggingface模型下载器': 'Hugging Face mó xíng xià zǎi qì-V3.py',
                 'ModelScope 模型下载器': 'ModelScope mó xíng xià zǎi qì-V3.py',
                 '图片下载': 'tú piàn xià zǎi-V3.py',
+                'Hpoi图片批量下载': 'Hpoi 图片批量下载-V3.py',
             },
             '生活辅助工具': {
                 '路线换乘工具': 'lù xiàn huàn chéng-V3.py',
@@ -226,6 +259,7 @@ class ToolLauncher:
             '其他工具': ft.Icons.BUILD,
             'B站辅助工具': ft.Icons.VIDEO_LIBRARY,
             '计算器工具': ft.Icons.CALCULATE,
+            '数学工具': ft.Icons.FUNCTIONS,
             '小游戏': ft.Icons.SPORTS_ESPORTS,
             '生活辅助工具': ft.Icons.HEALTH_AND_SAFETY,
             '下载工具': ft.Icons.DOWNLOAD,
@@ -249,11 +283,10 @@ class ToolLauncher:
         page.window.center()
         page.padding = 16
         page.theme_mode = ft.ThemeMode.LIGHT
+        page.theme = ft.Theme(font_family=self.font_family)
 
         # 设置主窗口图标
-        icon_path = os.path.join(PathUtils.get_base_dir(), 'Image', 'icon.ico')
-        if os.path.exists(icon_path):
-            page.window.icon = icon_path
+        page.window.icon = self.icon_path
 
         # 搜索输入框，用于按工具名或分类名快速筛选
         self.search_field = ft.TextField(
@@ -278,8 +311,8 @@ class ToolLauncher:
         self.tools_column = ft.Column(spacing=10, scroll=ft.ScrollMode.AUTO, expand=True, visible=False)
 
         # 状态栏：用于展示当前提示和工具可用状态统计
-        self.status_text = ft.Text("就绪", size=13, color=ft.Colors.BLUE_GREY_700, font_family=self.font_family)
-        self.stats_text = ft.Text(size=13, color=ft.Colors.BLUE_GREY_700, font_family=self.font_family)
+        self.status_text = ft.Text("就绪", size=13, color=ft.Colors.BLUE_GREY_700)
+        self.stats_text = ft.Text(size=13, color=ft.Colors.BLUE_GREY_700)
 
         page.add(
             ft.Column(
@@ -294,13 +327,11 @@ class ToolLauncher:
                                             "宁宝工具集",
                                             size=16,
                                             weight=ft.FontWeight.BOLD,
-                                            font_family=self.font_family,
                                             color=ft.Colors.BLUE_GREY_800,
                                         ),
                                         ft.Text(
                                             "V4.0",
                                             size=11,
-                                            font_family=self.font_family,
                                             color=ft.Colors.BLUE_GREY_500,
                                         ),
                                     ],
@@ -364,7 +395,7 @@ class ToolLauncher:
 
             if not controls:
                 controls.append(
-                    ft.Text("此分类暂时没有可用工具。", color=ft.Colors.BLUE_GREY_500, font_family=self.font_family)
+                    ft.Text("此分类暂时没有可用工具。", color=ft.Colors.BLUE_GREY_500)
                 )
 
             icon = self.category_icons.get(category, ft.Icons.EXTENSION)
@@ -384,7 +415,6 @@ class ToolLauncher:
             color=ft.Colors.GREEN if exists else ft.Colors.RED,
             weight=ft.FontWeight.BOLD,
             size=12,
-            font_family=self.font_family,
         )
         tool_button = ft.ElevatedButton(
             tool_name,
@@ -432,7 +462,6 @@ class ToolLauncher:
                     f"未找到匹配 '{search_text}' 的工具",
                     color=ft.Colors.BLUE_GREY_500,
                     size=14,
-                    font_family=self.font_family,
                     text_align=ft.TextAlign.CENTER,
                 )
             )
@@ -462,7 +491,7 @@ class ToolLauncher:
         """显示状态消息"""
         self.status_text.value = message
         self.page.snack_bar = ft.SnackBar(
-            ft.Text(message, font_family=self.font_family),
+            ft.Text(message),
             bgcolor=ft.Colors.GREEN if success else ft.Colors.RED,
             open=True,
         )
@@ -518,8 +547,8 @@ class ToolLauncher:
     def show_warning(self, message: str):
         """显示警告对话框"""
         self.page.dialog = ft.AlertDialog(
-            title=ft.Text("工具缺失", font_family=self.font_family),
-            content=ft.Text(message, font_family=self.font_family),
+            title=ft.Text("工具缺失"),
+            content=ft.Text(message),
             actions=[ft.TextButton("关闭", on_click=lambda e: self.close_dialog())],
         )
         self.page.dialog.open = True
@@ -597,10 +626,12 @@ if __name__ == "__main__":
             print(f"找不到工具文件：{tool_path}")
         sys.exit(0)
 
-    is_authorized, font_family = run_startup_flow()
-    if not is_authorized:
+    try:
+        font_family, icon_path = run_startup_flow()
+    except RuntimeError as e:
+        print(f"启动失败：{e}")
         sys.exit(1)
 
     import flet as ft
-    launcher = ToolLauncher(font_family)
+    launcher = ToolLauncher(font_family, icon_path)
     ft.app(target=launcher.build)
