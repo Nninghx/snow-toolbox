@@ -1,0 +1,237 @@
+# 禁止生成 .pyc 文件，避免输出目录被污染
+import sys
+sys.dont_write_bytecode = True
+
+import math
+import importlib.util
+from pathlib import Path
+
+import flet as ft
+
+
+def get_project_root():
+    """返回项目根目录。"""
+    if getattr(sys, 'frozen', False):
+        return Path(sys._MEIPASS)
+    return Path(__file__).resolve().parent.parent
+
+
+def _resolve_base_class_path():
+    """解析公共基类文件路径，打包后自动使用 .pyc 字节码"""
+    base_py = get_project_root() / 'Core' / 'Public base class.py'
+    if getattr(sys, 'frozen', False):
+        return Path(importlib.util.cache_from_source(str(base_py)))
+    return base_py
+
+
+def run_startup_preflight():
+    """执行启动前置检查：加载公共基类并验证字体可用性。"""
+    base_file = _resolve_base_class_path()
+    spec = importlib.util.spec_from_file_location('public_base_class', str(base_file))
+    if spec is None or spec.loader is None:
+        raise ImportError(f"无法加载公共基类：{base_file}")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    import tkinter as tk
+    root = tk.Tk()
+    root.withdraw()
+    try:
+        base = module.PDFToolBase(root)
+        if not root.winfo_exists():
+            raise RuntimeError("授权或窗口初始化失败")
+        current_font = getattr(base, 'current_font', None)
+        if not current_font:
+            raise RuntimeError("公共基类未成功加载字体")
+        font_family = current_font[0]
+        icon_path = str(base._get_project_root() / 'Image' / 'icon.ico')
+        return font_family, icon_path
+    finally:
+        try:
+            if root.winfo_exists():
+                root.destroy()
+        except Exception:
+            pass
+
+
+APP_FONT_FAMILY, APP_ICON_PATH = run_startup_preflight()
+
+
+def _fmt(n: int) -> str:
+    """大数用千分位分隔显示。"""
+    return f"{n:,}"
+
+
+class PermutationCombationApp:
+    """排列组合计算器 Flet 应用"""
+
+    def __init__(self, page: ft.Page):
+        self.page = page
+        self.font_family = APP_FONT_FAMILY
+
+        page.title = "排列组合计算器"
+        page.window.width = 640
+        page.window.height = 660
+        page.window.min_width = 480
+        page.window.min_height = 500
+        page.padding = 0
+        page.bgcolor = ft.Colors.GREY_100
+        page.theme = ft.Theme(font_family=self.font_family)
+        page.window.icon = APP_ICON_PATH
+
+        self.n_field = ft.TextField(
+            label="n", value="10", width=120, border_radius=8,
+            content_padding=10, text_size=14,
+            keyboard_type=ft.KeyboardType.NUMBER,
+        )
+        self.m_field = ft.TextField(
+            label="m", value="3", width=120, border_radius=8,
+            content_padding=10, text_size=14,
+            keyboard_type=ft.KeyboardType.NUMBER,
+        )
+
+        self.result_c = ft.Text("", size=16, weight=ft.FontWeight.BOLD,
+                                  color=ft.Colors.BLUE_700, font_family=self.font_family)
+        self.result_p = ft.Text("", size=16, weight=ft.FontWeight.BOLD,
+                                  color=ft.Colors.GREEN_700, font_family=self.font_family)
+        self.result_fact = ft.Text("", size=16, weight=ft.FontWeight.BOLD,
+                                    color=ft.Colors.ORANGE_700, font_family=self.font_family)
+        self.detail_text = ft.Text("", size=12, color=ft.Colors.BLUE_GREY_500,
+                                    font_family=self.font_family)
+
+        self.stats_text = ft.Text("就绪", size=12, color=ft.Colors.BLUE_GREY_700,
+                                   font_family=self.font_family)
+        self._build_ui()
+
+    def _make_card(self, title, content):
+        return ft.Container(
+            content=ft.Column([
+                ft.Text(title, size=13, weight=ft.FontWeight.BOLD,
+                        color=ft.Colors.BLUE_GREY_700, font_family=self.font_family),
+                content,
+            ], spacing=8),
+            padding=12, border_radius=10,
+            bgcolor=ft.Colors.WHITE,
+            border=ft.border.all(1, ft.Colors.GREY_200),
+        )
+
+    def _build_ui(self):
+        input_card = self._make_card("输入参数", ft.Column([
+            ft.Row([
+                ft.Text("从 n 个元素中取 m 个：", size=13),
+                self.n_field, self.m_field,
+            ], spacing=8, vertical_alignment=ft.CrossAxisAlignment.CENTER),
+            ft.Row([
+                ft.ElevatedButton("全部计算", icon=ft.Icons.CALCULATE,
+                                   bgcolor=ft.Colors.BLUE_600, color=ft.Colors.WHITE,
+                                   on_click=self._on_calc_all),
+                ft.OutlinedButton("复制结果", icon=ft.Icons.COPY_ALL,
+                                   on_click=self._on_copy),
+            ], spacing=8),
+        ], spacing=8))
+
+        combo_card = self._make_card("组合数 C(n,m)", ft.Column([
+            ft.Text("C(n,m) = n! / (m! × (n-m)!)", size=12,
+                    color=ft.Colors.BLUE_GREY_500),
+            self.result_c,
+        ], spacing=4))
+
+        perm_card = self._make_card("排列数 P(n,m)", ft.Column([
+            ft.Text("P(n,m) = n! / (n-m)!", size=12,
+                    color=ft.Colors.BLUE_GREY_500),
+            self.result_p,
+        ], spacing=4))
+
+        fact_card = self._make_card("阶乘 n!", ft.Column([
+            ft.Text("n! = n × (n-1) × ... × 1", size=12,
+                    color=ft.Colors.BLUE_GREY_500),
+            self.result_fact,
+        ], spacing=4))
+
+        detail_card = self._make_card("计算说明", self.detail_text)
+
+        status_bar = ft.Container(
+            content=self.stats_text,
+            padding=ft.Padding(12, 6, 12, 6),
+            bgcolor=ft.Colors.WHITE,
+            border=ft.Border(top=ft.BorderSide(1, ft.Colors.GREY_200)),
+        )
+
+        self.page.add(
+            ft.Container(
+                content=ft.Column([
+                    ft.Row([
+                        ft.Icon(ft.Icons.CALCULATE, size=32, color=ft.Colors.BLUE),
+                        ft.Text("排列组合计算器", size=28, weight=ft.FontWeight.BOLD),
+                    ], vertical_alignment=ft.CrossAxisAlignment.CENTER, spacing=10),
+                    ft.Divider(thickness=1, opacity=0.3),
+                    input_card, combo_card, perm_card, fact_card, detail_card,
+                ], spacing=10, scroll=ft.ScrollMode.AUTO, expand=True),
+                padding=12, expand=True,
+            ),
+        )
+        self.page.add(status_bar)
+
+    def _on_calc_all(self, e):
+        try:
+            n = int(self.n_field.value or "0")
+            m = int(self.m_field.value or "0")
+        except ValueError:
+            self._show_status("请输入有效的整数", success=False)
+            return
+
+        if n < 0 or m < 0:
+            self._show_status("n 和 m 必须为非负整数", success=False)
+            return
+        if m > n:
+            self._show_status("m 不能大于 n", success=False)
+            return
+        if n > 1000:
+            self._show_status("n 最大支持 1000", success=False)
+            return
+
+        try:
+            c_val = math.comb(n, m)
+            p_val = math.perm(n, m)
+            fact_val = math.factorial(n)
+
+            self.result_c.value = f"C({n},{m}) = {_fmt(c_val)}"
+            self.result_p.value = f"P({n},{m}) = {_fmt(p_val)}"
+            self.result_fact.value = f"{n}! = {_fmt(fact_val)}"
+
+            details = [
+                f"组合数 C({n},{m})：从 {n} 个元素中选 {m} 个，不考虑顺序",
+                f"排列数 P({n},{m})：从 {n} 个元素中选 {m} 个，考虑顺序",
+                f"关系：P({n},{m}) = C({n},{m}) × {m}! = {_fmt(c_val)} × {_fmt(math.factorial(m))} = {_fmt(p_val)}",
+            ]
+            self.detail_text.value = '\n'.join(details)
+            self._show_status("计算完成")
+        except Exception as err:
+            self._show_status(f"计算出错：{err}", success=False)
+
+    def _on_copy(self, e):
+        parts = []
+        for t in [self.result_c, self.result_p, self.result_fact]:
+            if t.value:
+                parts.append(t.value)
+        if not parts:
+            self._show_status("没有可复制的内容", success=False)
+            return
+        self.page.set_clipboard('\n'.join(parts))
+        self._show_status("已复制到剪贴板")
+
+    def _show_status(self, message, success=True):
+        self.stats_text.value = message
+        self.page.snack_bar = ft.SnackBar(
+            ft.Text(message, font_family=self.font_family),
+            bgcolor=ft.Colors.GREEN if success else ft.Colors.RED,
+            open=True,
+        )
+        self.page.update()
+
+
+def main(page: ft.Page):
+    PermutationCombationApp(page)
+
+
+if __name__ == "__main__":
+    ft.app(target=main)

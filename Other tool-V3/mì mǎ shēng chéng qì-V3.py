@@ -186,7 +186,7 @@ class PasswordGeneratorApp:
             padding=12,
             border_radius=10,
             bgcolor=ft.Colors.WHITE,
-            border=ft.Border.all(1, ft.Colors.GREY_200),
+            border=ft.border.all(1, ft.Colors.GREY_200),
         )
 
     def _build_ui(self):

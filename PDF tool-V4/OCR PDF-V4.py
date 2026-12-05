@@ -1,4 +1,4 @@
-﻿# 禁止生成 .pyc 文件
+# 禁止生成 .pyc 文件
 import sys
 sys.dont_write_bytecode = True
 
@@ -53,7 +53,8 @@ def run_startup_preflight():
             raise RuntimeError("公共基类未成功加载字体")
 
         font_family = current_font[0]
-        return True, font_family
+        icon_path = getattr(base, 'icon_path', None)
+        return font_family, icon_path
     except Exception as exc:
         if root.winfo_exists():
             root.destroy()
@@ -87,11 +88,7 @@ def check_tesseract():
     )
 
 
-STARTUP_OK, APP_FONT_FAMILY = run_startup_preflight()
-if not STARTUP_OK:
-    raise RuntimeError("启动前置检查失败：项目自带字体无法使用")
-
-
+APP_FONT_FAMILY, APP_ICON_PATH = run_startup_preflight()
 # OCR 语言选项映射
 OCR_LANGUAGES = {
     '中文简体 + 英文': 'chi_sim+eng',
@@ -124,12 +121,11 @@ class PDFOCRApp:
         page.window.center()
         page.padding = 16
         page.theme_mode = ft.ThemeMode.LIGHT
-
-        # 设置窗口图标
-        icon_path = get_project_root() / 'Image' / 'icon.ico'
-        if icon_path.exists():
-            page.window.icon = str(icon_path)
-
+        # 全局主题：统一字体族，避免逐控件重复指定 font_family
+        page.theme = ft.Theme(font_family=self.font_family)
+        # 窗口图标由基类暴露的 APP_ICON_PATH 提供，不再本地解析
+        if APP_ICON_PATH:
+            page.window.icon = APP_ICON_PATH
         # 检查 Tesseract 可用性
         self.tesseract_ok, self.tesseract_info = check_tesseract()
 
@@ -143,11 +139,9 @@ class PDFOCRApp:
             "未选择文件",
             size=13,
             color=ft.Colors.BLUE_GREY_500,
-            font_family=self.font_family,
             expand=True,
             no_wrap=True,
-            overflow=ft.TextOverflow.ELLIPSIS,
-        )
+            overflow=ft.TextOverflow.ELLIPSIS)
         file_card = self._make_card(
             "PDF文件",
             ft.Row(
@@ -157,9 +151,7 @@ class PDFOCRApp:
                     ft.ElevatedButton("选择文件", icon=ft.Icons.UPLOAD_FILE, on_click=self.select_file),
                 ],
                 vertical_alignment=ft.CrossAxisAlignment.CENTER,
-                spacing=8,
-            ),
-        )
+                spacing=8))
 
         # Tesseract 状态提示
         if self.tesseract_ok:
@@ -169,12 +161,9 @@ class PDFOCRApp:
                     ft.Text(
                         f"Tesseract 已就绪",
                         size=12,
-                        color=ft.Colors.GREEN,
-                        font_family=self.font_family,
-                    ),
+                        color=ft.Colors.GREEN),
                 ],
-                spacing=4,
-            )
+                spacing=4)
         else:
             engine_status = ft.Row(
                 [
@@ -182,12 +171,9 @@ class PDFOCRApp:
                     ft.Text(
                         "Tesseract 未安装",
                         size=12,
-                        color=ft.Colors.RED,
-                        font_family=self.font_family,
-                    ),
+                        color=ft.Colors.RED),
                 ],
-                spacing=4,
-            )
+                spacing=4)
 
         # OCR 语言选择卡片
         lang_options = list(OCR_LANGUAGES.keys())
@@ -198,9 +184,7 @@ class PDFOCRApp:
             width=260,
             border_radius=8,
             text_size=14,
-            text_style=ft.TextStyle(font_family=self.font_family),
-            content_padding=ft.padding.symmetric(vertical=4, horizontal=10),
-        )
+            content_padding=ft.padding.symmetric(vertical=4, horizontal=10))
         self.dpi_field = ft.TextField(
             label="DPI",
             value="300",
@@ -208,9 +192,7 @@ class PDFOCRApp:
             border_radius=8,
             content_padding=ft.padding.all(10),
             text_size=14,
-            keyboard_type=ft.KeyboardType.NUMBER,
-            text_style=ft.TextStyle(font_family=self.font_family),
-        )
+            keyboard_type=ft.KeyboardType.NUMBER)
         lang_card = self._make_card(
             "OCR 选项",
             ft.Column(
@@ -219,18 +201,13 @@ class PDFOCRApp:
                     ft.Row(
                         [self.lang_dropdown, self.dpi_field],
                         vertical_alignment=ft.CrossAxisAlignment.CENTER,
-                        spacing=12,
-                    ),
+                        spacing=12),
                     ft.Text(
                         "DPI 越高识别越精确但速度越慢，扫描件推荐 300，清晰文档可用 150-200。",
                         size=12,
-                        color=ft.Colors.BLUE_GREY_500,
-                        font_family=self.font_family,
-                    ),
+                        color=ft.Colors.BLUE_GREY_500),
                 ],
-                spacing=8,
-            ),
-        )
+                spacing=8))
 
         # 进度条与操作按钮
         self.progress = ft.ProgressBar(
@@ -239,19 +216,17 @@ class PDFOCRApp:
             bgcolor=ft.Colors.GREY_200,
             bar_height=6,
             border_radius=4,
-            expand=True,
-        )
-        self.progress_text = ft.Text("", size=12, color=ft.Colors.BLUE_GREY_700, font_family=self.font_family)
+            expand=True)
+        self.progress_text = ft.Text("", size=12, color=ft.Colors.BLUE_GREY_700)
         self.ocr_btn = ft.ElevatedButton(
             "开始识别",
             icon=ft.Icons.SEARCH,
             on_click=self.start_ocr,
-            height=40,
-        )
+            height=40)
 
         # 底部状态栏
-        self.status_text = ft.Text("就绪", size=13, color=ft.Colors.BLUE_GREY_700, font_family=self.font_family)
-        self.stats_text = ft.Text(size=13, color=ft.Colors.BLUE_GREY_700, font_family=self.font_family)
+        self.status_text = ft.Text("就绪", size=13, color=ft.Colors.BLUE_GREY_700)
+        self.stats_text = ft.Text(size=13, color=ft.Colors.BLUE_GREY_700)
 
         page.add(
             ft.Column(
@@ -260,37 +235,32 @@ class PDFOCRApp:
                     ft.Row(
                         [
                             ft.Icon(ft.Icons.SCANNER, size=32, color=ft.Colors.BLUE),
-                            ft.Text("OCR PDF", size=28, weight=ft.FontWeight.BOLD, font_family=self.font_family),
+                            ft.Text("OCR PDF", size=28, weight=ft.FontWeight.BOLD),
                         ],
                         vertical_alignment=ft.CrossAxisAlignment.CENTER,
-                        spacing=10,
-                    ),
+                        spacing=10),
                     ft.Divider(thickness=1, opacity=0.3),
                     file_card,
                     lang_card,
                     ft.Row(
                         [self.progress, self.progress_text],
                         vertical_alignment=ft.CrossAxisAlignment.CENTER,
-                        spacing=10,
-                    ),
+                        spacing=10),
                     ft.Row([self.ocr_btn], alignment=ft.MainAxisAlignment.END),
                     # 底部状态栏
                     ft.Container(
                         content=ft.Row(
                             [self.status_text, self.stats_text],
                             alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
-                            vertical_alignment=ft.CrossAxisAlignment.CENTER,
-                        ),
+                            vertical_alignment=ft.CrossAxisAlignment.CENTER),
                         padding=ft.padding.symmetric(vertical=8, horizontal=12),
                         bgcolor=ft.Colors.BLUE_GREY_50,
                         border_radius=8,
-                        border=ft.border.all(1, ft.Colors.GREY_300),
-                    ),
+                        border=ft.border.all(1, ft.Colors.GREY_300)),
                 ],
                 expand=True,
                 spacing=10,
-                scroll=ft.ScrollMode.AUTO,
-            )
+                scroll=ft.ScrollMode.AUTO)
         )
 
     def _make_card(self, title, content):
@@ -302,26 +272,21 @@ class PDFOCRApp:
                         title,
                         size=13,
                         weight=ft.FontWeight.BOLD,
-                        color=ft.Colors.BLUE_GREY_700,
-                        font_family=self.font_family,
-                    ),
+                        color=ft.Colors.BLUE_GREY_700),
                     content,
                 ],
-                spacing=8,
-            ),
+                spacing=8),
             padding=ft.padding.all(12),
             border_radius=10,
             bgcolor=ft.Colors.WHITE,
-            border=ft.border.all(1, ft.Colors.GREY_200),
-        )
+            border=ft.border.all(1, ft.Colors.GREY_200))
 
     def select_file(self, e):
         self.file_picker.pick_files(
             dialog_title="选择PDF文件",
             allow_multiple=False,
             file_type=ft.FilePickerFileType.CUSTOM,
-            allowed_extensions=["pdf"],
-        )
+            allowed_extensions=["pdf"])
 
     def on_file_picked(self, e):
         if not e.files:
@@ -379,8 +344,7 @@ class PDFOCRApp:
         self.save_picker.save_file(
             dialog_title="保存OCR识别后的PDF",
             file_name=f"{base_name}_OCR.pdf",
-            allowed_extensions=["pdf"],
-        )
+            allowed_extensions=["pdf"])
 
     def on_save_picked(self, e):
         if not e.path:
@@ -408,8 +372,7 @@ class PDFOCRApp:
         threading.Thread(
             target=self._do_ocr,
             args=(output_path, lang_code, dpi),
-            daemon=True,
-        ).start()
+            daemon=True).start()
 
     def _do_ocr(self, output_path, lang_code, dpi):
         """后台线程：使用 ocrmypdf 执行 OCR"""
@@ -437,8 +400,7 @@ class PDFOCRApp:
                 # 优化输出文件大小
                 optimize=1,
                 #  Jobs: 使用全部 CPU 核心加速
-                jobs=0,
-            )
+                jobs=0)
 
             self._update_progress_from_ocr(1.0, self.total_pages, self.total_pages)
             self.show_status("OCR 识别完成")
@@ -449,8 +411,7 @@ class PDFOCRApp:
                 f"OCR 识别完成!\n"
                 f"识别语言: {lang_display}\n"
                 f"共 {self.total_pages} 页\n"
-                f"保存到: {output_path}",
-            )
+                f"保存到: {output_path}")
         except ocrmypdf.exceptions.MissingDependencyError:
             self.show_status("Tesseract 引擎不可用", success=False)
             self.show_info("缺少依赖", "Tesseract OCR 引擎未正确安装，请重新安装。")
@@ -466,8 +427,7 @@ class PDFOCRApp:
                     f"缺少 {lang_code} 语言包。\n\n"
                     f"请在 Tesseract 安装目录的 tessdata 文件夹中\n"
                     f"添加对应语言的 traineddata 文件。\n"
-                    f"下载地址: https://github.com/tesseract-ocr/tessdata",
-                )
+                    f"下载地址: https://github.com/tesseract-ocr/tessdata")
             else:
                 self.show_status(f"OCR 失败: {error_msg[:60]}", success=False)
         finally:
@@ -489,19 +449,17 @@ class PDFOCRApp:
         """显示状态消息（底部状态栏 + SnackBar）"""
         self.status_text.value = message
         self.page.snack_bar = ft.SnackBar(
-            ft.Text(message, font_family=self.font_family),
+            ft.Text(message),
             bgcolor=ft.Colors.GREEN if success else ft.Colors.RED,
-            open=True,
-        )
+            open=True)
         self.page.update()
 
     def show_info(self, title: str, message: str):
         """显示信息对话框"""
         self.page.dialog = ft.AlertDialog(
-            title=ft.Text(title, font_family=self.font_family),
-            content=ft.Text(message, font_family=self.font_family),
-            actions=[ft.TextButton("关闭", on_click=lambda e: self.close_dialog())],
-        )
+            title=ft.Text(title),
+            content=ft.Text(message),
+            actions=[ft.TextButton("关闭", on_click=lambda e: self.close_dialog())])
         self.page.dialog.open = True
         self.page.update()
 

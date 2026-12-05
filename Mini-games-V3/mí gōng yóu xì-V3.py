@@ -60,36 +60,72 @@ class MazeLogic:
         self.steps = 0
         self.won = False
 
-    # ---- 迷宫生成：递归回溯法（DFS） ----
+    # ---- 迷宫生成：随机 Kruskal 算法（并查集） ----
 
     def _generate_maze(self, rows, cols):
         """生成完美迷宫（任意两点间恰好只有一条路径）。
+
+        使用随机 Kruskal 算法：
+        1. 先把所有「房间格」挖空，所有「墙格」保留；
+        2. 收集所有可打通的内墙（相邻两个房间之间的墙）；
+        3. 随机打乱墙列表，若某墙两侧房间尚不连通，则打通并合并集合；
+        4. 最终得到一棵覆盖所有房间的最小生成树 → 完美迷宫。
 
         返回 (2*rows+1) × (2*cols+1) 的二维网格，1=墙 0=通道。
         """
         h, w = 2 * rows + 1, 2 * cols + 1
         grid = [[1] * w for _ in range(h)]
 
-        visited = [[False] * cols for _ in range(rows)]
-        stack = [(0, 0)]
-        visited[0][0] = True
-        grid[1][1] = 0
+        # 挖空所有房间格（奇数行、奇数列）
+        for r in range(rows):
+            for c in range(cols):
+                grid[2 * r + 1][2 * c + 1] = 0
 
-        while stack:
-            r, c = stack[-1]
-            neighbors = []
-            for dr, dc in ((0, 1), (0, -1), (1, 0), (-1, 0)):
-                nr, nc = r + dr, c + dc
-                if 0 <= nr < rows and 0 <= nc < cols and not visited[nr][nc]:
-                    neighbors.append((nr, nc, dr, dc))
-            if neighbors:
-                nr, nc, dr, dc = random.choice(neighbors)
-                grid[2 * nr + 1][2 * nc + 1] = 0
-                grid[2 * r + 1 + dr][2 * c + 1 + dc] = 0
-                visited[nr][nc] = True
-                stack.append((nr, nc))
-            else:
-                stack.pop()
+        # 并查集：每个房间用 id = r * cols + c 标识
+        parent = list(range(rows * cols))
+        rank = [0] * (rows * cols)
+
+        def find(x):
+            while parent[x] != x:
+                parent[x] = parent[parent[x]]  # 路径压缩
+                x = parent[x]
+            return x
+
+        def union(a, b):
+            ra, rb = find(a), find(b)
+            if ra == rb:
+                return False
+            if rank[ra] < rank[rb]:
+                ra, rb = rb, ra
+            parent[rb] = ra
+            if rank[ra] == rank[rb]:
+                rank[ra] += 1
+            return True
+
+        # 收集所有内墙：(墙所在网格坐标 wr,wc, 房间 id1, 房间 id2)
+        walls = []
+        for r in range(rows):
+            for c in range(cols):
+                # 右侧墙
+                if c + 1 < cols:
+                    walls.append((
+                        2 * r + 1, 2 * c + 2,
+                        r * cols + c,
+                        r * cols + c + 1,
+                    ))
+                # 下侧墙
+                if r + 1 < rows:
+                    walls.append((
+                        2 * r + 2, 2 * c + 1,
+                        r * cols + c,
+                        (r + 1) * cols + c,
+                    ))
+
+        random.shuffle(walls)
+
+        for wr, wc, id1, id2 in walls:
+            if union(id1, id2):
+                grid[wr][wc] = 0
 
         return grid
 

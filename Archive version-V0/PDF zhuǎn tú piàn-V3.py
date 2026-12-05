@@ -567,7 +567,7 @@ class PDFToImageApp:
         # 清理临时目录
         try:
             shutil.rmtree(self.temp_dir)
-        except:
+        except Exception:
             pass
         
         # 关闭窗口

@@ -307,7 +307,7 @@ class LinkBatchApp(PDFToolBase):
         try:
             self.root.clipboard_clear()
             self.root.clipboard_append(batch_text)
-        except:
+        except Exception:
             pass
             
         return batch_text

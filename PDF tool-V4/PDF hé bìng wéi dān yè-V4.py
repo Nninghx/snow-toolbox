@@ -1,4 +1,4 @@
-﻿# 禁止生成 .pyc 文件
+# 禁止生成 .pyc 文件
 import sys
 sys.dont_write_bytecode = True
 
@@ -58,7 +58,8 @@ def run_startup_preflight():
             raise RuntimeError("公共基类未成功加载字体")
 
         font_family = current_font[0]
-        return True, font_family
+        icon_path = getattr(base, 'icon_path', None)
+        return font_family, icon_path
     except Exception as exc:
         if root.winfo_exists():
             root.destroy()
@@ -68,11 +69,7 @@ def run_startup_preflight():
             root.destroy()
 
 
-STARTUP_OK, APP_FONT_FAMILY = run_startup_preflight()
-if not STARTUP_OK:
-    raise RuntimeError("启动前置检查失败：项目自带字体无法使用")
-
-
+APP_FONT_FAMILY, APP_ICON_PATH = run_startup_preflight()
 # PDF 阅读器可安全渲染的单页最大高度（约 200 英寸 / 14400 磅）
 MAX_PAGE_HEIGHT = 14400.0
 
@@ -107,12 +104,11 @@ class PDFMergeToSinglePageApp:
         page.window.center()
         page.padding = 16
         page.theme_mode = ft.ThemeMode.LIGHT
-
-        # 设置窗口图标
-        icon_path = get_project_root() / 'Image' / 'icon.ico'
-        if icon_path.exists():
-            page.window.icon = str(icon_path)
-
+        # 全局主题：统一字体族，避免逐控件重复指定 font_family
+        page.theme = ft.Theme(font_family=self.font_family)
+        # 窗口图标由基类暴露的 APP_ICON_PATH 提供，不再本地解析
+        if APP_ICON_PATH:
+            page.window.icon = APP_ICON_PATH
         # 文件选择 / 保存对话框
         self.file_picker = ft.FilePicker(on_result=self.on_files_picked)
         self.save_picker = ft.FilePicker(on_result=self.on_save_picked)
@@ -123,14 +119,12 @@ class PDFMergeToSinglePageApp:
             "添加文件",
             icon=ft.Icons.ADD_CIRCLE_OUTLINE,
             on_click=self.add_files,
-            height=36,
-        )
+            height=36)
         self.clear_btn = ft.TextButton(
             "清空列表",
             icon=ft.Icons.DELETE_SWEEP,
-            on_click=self.confirm_clear,
-        )
-        self.stats_text = ft.Text(size=13, color=ft.Colors.BLUE_GREY_700, font_family=self.font_family)
+            on_click=self.confirm_clear)
+        self.stats_text = ft.Text(size=13, color=ft.Colors.BLUE_GREY_700)
         toolbar_card = self._make_card(
             "文件操作",
             ft.Row(
@@ -141,9 +135,7 @@ class PDFMergeToSinglePageApp:
                     self.stats_text,
                 ],
                 vertical_alignment=ft.CrossAxisAlignment.CENTER,
-                spacing=8,
-            ),
-        )
+                spacing=8))
 
         # 文件列表
         self.file_rows = ft.Column(spacing=6, scroll=ft.ScrollMode.AUTO, expand=True)
@@ -151,60 +143,47 @@ class PDFMergeToSinglePageApp:
             "暂无文件，点击「添加文件」选择要拼接的PDF",
             size=13,
             color=ft.Colors.BLUE_GREY_500,
-            font_family=self.font_family,
-            text_align=ft.TextAlign.CENTER,
-        )
+            text_align=ft.TextAlign.CENTER)
         list_card = self._make_card(
             "拼接列表（可通过箭头按钮调整拼接顺序）",
             ft.Column(
                 [self._list_header_row(), self.file_rows, self.empty_hint],
                 spacing=8,
-                expand=True,
-            ),
-            expand=True,
-        )
+                expand=True),
+            expand=True)
 
         # 选项卡片
         self.mode_drop = ft.Dropdown(
             value='stretch',
             width=220,
             options=[ft.dropdown.Option(key=v, text=t) for v, t in self.WIDTH_MODES],
-            content_padding=ft.padding.symmetric(horizontal=10, vertical=6),
-            text_style=ft.TextStyle(font_family=self.font_family),
-        )
+            content_padding=ft.padding.symmetric(horizontal=10, vertical=6))
         self.gap_drop = ft.Dropdown(
             value='0',
             width=180,
             options=[ft.dropdown.Option(key=v, text=t) for v, t in self.GAP_OPTIONS],
-            content_padding=ft.padding.symmetric(horizontal=10, vertical=6),
-            text_style=ft.TextStyle(font_family=self.font_family),
-        )
+            content_padding=ft.padding.symmetric(horizontal=10, vertical=6))
         self.options_hint = ft.Text(
             "所有页面会按列表顺序上下拼接为一个连续页面；结果超高时会自动等比缩放至 14400 磅以内，保证常见 PDF 阅读器可正常打开。",
             size=12,
-            color=ft.Colors.BLUE_GREY_500,
-            font_family=self.font_family,
-        )
+            color=ft.Colors.BLUE_GREY_500)
         options_card = self._make_card(
             "拼接选项",
             ft.Column(
                 [
                     ft.Row(
                         [
-                            ft.Text("宽度模式：", size=13, color=ft.Colors.BLUE_GREY_700, font_family=self.font_family),
+                            ft.Text("宽度模式：", size=13, color=ft.Colors.BLUE_GREY_700),
                             self.mode_drop,
                             ft.Container(width=12),
-                            ft.Text("页面间距：", size=13, color=ft.Colors.BLUE_GREY_700, font_family=self.font_family),
+                            ft.Text("页面间距：", size=13, color=ft.Colors.BLUE_GREY_700),
                             self.gap_drop,
                         ],
                         vertical_alignment=ft.CrossAxisAlignment.CENTER,
-                        spacing=8,
-                    ),
+                        spacing=8),
                     self.options_hint,
                 ],
-                spacing=8,
-            ),
-        )
+                spacing=8))
 
         # 进度条与按钮
         self.progress = ft.ProgressBar(
@@ -213,18 +192,16 @@ class PDFMergeToSinglePageApp:
             bgcolor=ft.Colors.GREY_200,
             bar_height=6,
             border_radius=4,
-            expand=True,
-        )
-        self.progress_text = ft.Text("", size=12, color=ft.Colors.BLUE_GREY_700, font_family=self.font_family)
+            expand=True)
+        self.progress_text = ft.Text("", size=12, color=ft.Colors.BLUE_GREY_700)
         self.merge_btn = ft.ElevatedButton(
             "合并为单页",
             icon=ft.Icons.HEIGHT,  # 垂直拼接语义
             on_click=self.start_merge,
-            height=40,
-        )
+            height=40)
 
         # 底部状态栏
-        self.status_text = ft.Text("就绪", size=13, color=ft.Colors.BLUE_GREY_700, font_family=self.font_family)
+        self.status_text = ft.Text("就绪", size=13, color=ft.Colors.BLUE_GREY_700)
 
         page.add(
             ft.Column(
@@ -232,11 +209,10 @@ class PDFMergeToSinglePageApp:
                     ft.Row(
                         [
                             ft.Icon(ft.Icons.HEIGHT, size=32, color=ft.Colors.BLUE),
-                            ft.Text("PDF合并为单页", size=28, weight=ft.FontWeight.BOLD, font_family=self.font_family),
+                            ft.Text("PDF合并为单页", size=28, weight=ft.FontWeight.BOLD),
                         ],
                         vertical_alignment=ft.CrossAxisAlignment.CENTER,
-                        spacing=10,
-                    ),
+                        spacing=10),
                     ft.Divider(thickness=1, opacity=0.3),
                     toolbar_card,
                     list_card,
@@ -244,20 +220,17 @@ class PDFMergeToSinglePageApp:
                     ft.Row(
                         [self.progress, self.progress_text],
                         vertical_alignment=ft.CrossAxisAlignment.CENTER,
-                        spacing=10,
-                    ),
+                        spacing=10),
                     ft.Row([self.merge_btn], alignment=ft.MainAxisAlignment.END),
                     ft.Container(
                         content=self.status_text,
                         padding=ft.padding.symmetric(vertical=8, horizontal=12),
                         bgcolor=ft.Colors.BLUE_GREY_50,
                         border_radius=8,
-                        border=ft.border.all(1, ft.Colors.GREY_300),
-                    ),
+                        border=ft.border.all(1, ft.Colors.GREY_300)),
                 ],
                 expand=True,
-                spacing=10,
-            )
+                spacing=10)
         )
         self._refresh_file_list()
 
@@ -270,29 +243,23 @@ class PDFMergeToSinglePageApp:
                         title,
                         size=13,
                         weight=ft.FontWeight.BOLD,
-                        color=ft.Colors.BLUE_GREY_700,
-                        font_family=self.font_family,
-                    ),
+                        color=ft.Colors.BLUE_GREY_700),
                     content,
                 ],
                 spacing=8,
-                expand=bool(expand),
-            ),
+                expand=bool(expand)),
             padding=ft.padding.all(12),
             border_radius=10,
             bgcolor=ft.Colors.WHITE,
             border=ft.border.all(1, ft.Colors.GREY_200),
-            expand=expand,
-        )
+            expand=expand)
 
     def _list_header_row(self):
         """列表表头：序号 / 文件名 / 页数 / 操作"""
         style = ft.TextStyle(
             size=12,
             weight=ft.FontWeight.BOLD,
-            color=ft.Colors.BLUE_GREY_600,
-            font_family=self.font_family,
-        )
+            color=ft.Colors.BLUE_GREY_600)
         return ft.Container(
             content=ft.Row(
                 [
@@ -301,10 +268,8 @@ class PDFMergeToSinglePageApp:
                     ft.Container(ft.Text("页数", style=style), width=60, alignment=ft.alignment.center),
                     ft.Container(ft.Text("操作", style=style), width=110, alignment=ft.alignment.center),
                 ],
-                spacing=8,
-            ),
-            padding=ft.padding.symmetric(horizontal=10, vertical=4),
-        )
+                spacing=8),
+            padding=ft.padding.symmetric(horizontal=10, vertical=4))
 
     def _build_file_row(self, index, item):
         """构建单个文件行"""
@@ -313,30 +278,23 @@ class PDFMergeToSinglePageApp:
                 str(index + 1),
                 size=12,
                 weight=ft.FontWeight.BOLD,
-                color=ft.Colors.WHITE,
-                font_family=self.font_family,
-            ),
+                color=ft.Colors.WHITE),
             width=24,
             height=24,
             border_radius=12,
             bgcolor=ft.Colors.BLUE,
-            alignment=ft.alignment.center,
-        )
+            alignment=ft.alignment.center)
         name_text = ft.Text(
             item['name'],
             size=13,
-            font_family=self.font_family,
             expand=True,
             no_wrap=True,
             overflow=ft.TextOverflow.ELLIPSIS,
-            tooltip=item['path'],
-        )
+            tooltip=item['path'])
         pages_text = ft.Text(
             f"{item['pages']} 页",
             size=12,
-            color=ft.Colors.BLUE_GREY_600,
-            font_family=self.font_family,
-        )
+            color=ft.Colors.BLUE_GREY_600)
         up_btn = ft.IconButton(
             ft.Icons.ARROW_UPWARD,
             icon_size=18,
@@ -344,8 +302,7 @@ class PDFMergeToSinglePageApp:
             height=30,
             tooltip="上移",
             disabled=self.processing or index == 0,
-            on_click=lambda e, i=index: self.move_file(i, -1),
-        )
+            on_click=lambda e, i=index: self.move_file(i, -1))
         down_btn = ft.IconButton(
             ft.Icons.ARROW_DOWNWARD,
             icon_size=18,
@@ -353,8 +310,7 @@ class PDFMergeToSinglePageApp:
             height=30,
             tooltip="下移",
             disabled=self.processing or index == len(self.files) - 1,
-            on_click=lambda e, i=index: self.move_file(i, 1),
-        )
+            on_click=lambda e, i=index: self.move_file(i, 1))
         del_btn = ft.IconButton(
             ft.Icons.DELETE_OUTLINE,
             icon_size=18,
@@ -363,8 +319,7 @@ class PDFMergeToSinglePageApp:
             icon_color=ft.Colors.RED_400,
             tooltip="移除",
             disabled=self.processing,
-            on_click=lambda e, i=index: self.remove_file(i),
-        )
+            on_click=lambda e, i=index: self.remove_file(i))
         return ft.Container(
             content=ft.Row(
                 [
@@ -373,17 +328,14 @@ class PDFMergeToSinglePageApp:
                     ft.Container(pages_text, width=60, alignment=ft.alignment.center),
                     ft.Container(
                         ft.Row([up_btn, down_btn, del_btn], spacing=2, alignment=ft.MainAxisAlignment.CENTER),
-                        width=110,
-                    ),
+                        width=110),
                 ],
                 vertical_alignment=ft.CrossAxisAlignment.CENTER,
-                spacing=8,
-            ),
+                spacing=8),
             padding=ft.padding.symmetric(horizontal=10, vertical=6),
             border_radius=8,
             bgcolor=ft.Colors.BLUE_GREY_50,
-            border=ft.border.all(1, ft.Colors.GREY_200),
-        )
+            border=ft.border.all(1, ft.Colors.GREY_200))
 
     def _refresh_file_list(self):
         """重建文件列表与统计信息"""
@@ -400,8 +352,7 @@ class PDFMergeToSinglePageApp:
             dialog_title="选择PDF文件",
             allow_multiple=True,
             file_type=ft.FilePickerFileType.CUSTOM,
-            allowed_extensions=["pdf"],
-        )
+            allowed_extensions=["pdf"])
 
     def on_files_picked(self, e):
         if not e.files:
@@ -467,13 +418,12 @@ class PDFMergeToSinglePageApp:
         if self.processing or not self.files:
             return
         self.page.dialog = ft.AlertDialog(
-            title=ft.Text("确认", font_family=self.font_family),
-            content=ft.Text("确定要清空文件列表吗？", font_family=self.font_family),
+            title=ft.Text("确认"),
+            content=ft.Text("确定要清空文件列表吗？"),
             actions=[
                 ft.TextButton("取消", on_click=lambda e: self.close_dialog()),
                 ft.TextButton("确定", on_click=lambda e: self.do_clear()),
-            ],
-        )
+            ])
         self.page.dialog.open = True
         self.page.update()
 
@@ -502,8 +452,7 @@ class PDFMergeToSinglePageApp:
         self.save_picker.save_file(
             dialog_title="保存合并后的单页PDF",
             file_name="合并为单页.pdf",
-            allowed_extensions=["pdf"],
-        )
+            allowed_extensions=["pdf"])
 
     def on_save_picked(self, e):
         if not e.path:
@@ -530,8 +479,7 @@ class PDFMergeToSinglePageApp:
         threading.Thread(
             target=self._do_merge,
             args=(output_file, mode, gap),
-            daemon=True,
-        ).start()
+            daemon=True).start()
 
     def _do_merge(self, output_file, mode, gap):
         """在后台线程执行拼接（使用 PyMuPDF show_pdf_page 嵌入矢量页面）"""
@@ -603,8 +551,7 @@ class PDFMergeToSinglePageApp:
             self.show_status("PDF合并为单页完成")
             self.show_info(
                 "成功",
-                f"已生成可滚动的单页 PDF\n共拼接 {total_pages} 个页面\n{dim_msg}\n保存到：{output_file}",
-            )
+                f"已生成可滚动的单页 PDF\n共拼接 {total_pages} 个页面\n{dim_msg}\n保存到：{output_file}")
             self._open_output_folder(os.path.dirname(output_file))
         except Exception as err:
             self.show_status(f"拼接失败: {err}", success=False)
@@ -646,19 +593,17 @@ class PDFMergeToSinglePageApp:
         """显示状态消息"""
         self.status_text.value = message
         self.page.snack_bar = ft.SnackBar(
-            ft.Text(message, font_family=self.font_family),
+            ft.Text(message),
             bgcolor=ft.Colors.GREEN if success else ft.Colors.RED,
-            open=True,
-        )
+            open=True)
         self.page.update()
 
     def show_info(self, title: str, message: str):
         """显示结果弹窗"""
         self.page.dialog = ft.AlertDialog(
-            title=ft.Text(title, font_family=self.font_family),
-            content=ft.Text(message, font_family=self.font_family),
-            actions=[ft.TextButton("关闭", on_click=lambda e: self.close_dialog())],
-        )
+            title=ft.Text(title),
+            content=ft.Text(message),
+            actions=[ft.TextButton("关闭", on_click=lambda e: self.close_dialog())])
         self.page.dialog.open = True
         self.page.update()
 

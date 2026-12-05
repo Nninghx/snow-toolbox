@@ -35,6 +35,7 @@ PDFToolBase = _base_module.PDFToolBase
 del _base_spec, _base_module
 
 from huggingface_hub import snapshot_download
+from tqdm import tqdm
 
 
 def log_message(message: str, logger=None) -> None:
@@ -42,6 +43,42 @@ def log_message(message: str, logger=None) -> None:
         logger(message)
     else:
         print(message)
+
+
+def _format_size(num_bytes: float | None) -> str:
+    if not num_bytes:
+        return "0B"
+    for unit in ("B", "KB", "MB", "GB", "TB"):
+        if num_bytes < 1024 or unit == "TB":
+            return f"{num_bytes:.1f}{unit}" if unit != "B" else f"{int(num_bytes)}B"
+        num_bytes /= 1024
+    return f"{num_bytes:.1f}TB"
+
+
+class LogTqdm(tqdm):
+    """把 huggingface_hub 的下载进度转发到日志回调，终端默认进度条不受影响。"""
+
+    log_callback = None
+    _pct_state: dict = {}
+
+    def display(self, msg=None, pos=None):
+        super().display(msg, pos)
+        callback = LogTqdm.log_callback
+        if callback is None:
+            return
+        desc = str(self.desc or "").rstrip(": ")
+        total = self.total or 0
+        pct = int(self.n * 100 / self.total) if self.total else 0
+        key = id(self)
+        prev = LogTqdm._pct_state.get(key)
+        if prev is None:
+            callback(f"开始下载: {desc} (总大小 {_format_size(total)})")
+        elif self.total and pct >= prev + 5:
+            callback(
+                f"下载中: {desc} {pct}% "
+                f"({_format_size(self.n)}/{_format_size(self.total)})"
+            )
+        LogTqdm._pct_state[key] = pct
 
 
 def parse_args() -> argparse.Namespace:
@@ -115,6 +152,20 @@ def ensure_clean_dest(dest_path: Path, force: bool) -> None:
         shutil.rmtree(dest_path)
 
 
+def _copy_with_progress(src: Path | str, dest_path: Path, logger=None) -> None:
+    src_path = Path(src)
+    files = [p for p in src_path.rglob("*") if p.is_file()]
+    total = len(files)
+    log_message(f"缓存中共有 {total} 个文件待复制 ...", logger)
+    step = max(1, total // 10)
+    for index, file in enumerate(files, 1):
+        target = dest_path / file.relative_to(src_path)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(file, target)
+        if index == total or index % step == 0:
+            log_message(f"复制进度: {index}/{total}", logger)
+
+
 def clone_repository(
     repo_id: str,
     dest_path: Path,
@@ -124,17 +175,23 @@ def clone_repository(
 ) -> None:
     auth_token = token or os.environ.get("HF_TOKEN")
     log_message(f"Downloading model '{repo_id}' into '{dest_path}'...", logger)
-    cache_path = snapshot_download(
-        repo_id=repo_id,
-        revision=revision,
-        token=auth_token,
-        local_files_only=False,
-    )
+    LogTqdm.log_callback = logger
+    LogTqdm._pct_state = {}
+    try:
+        cache_path = snapshot_download(
+            repo_id=repo_id,
+            revision=revision,
+            token=auth_token,
+            local_files_only=False,
+            tqdm_class=LogTqdm,
+        )
+    finally:
+        LogTqdm.log_callback = None
     if Path(cache_path) == dest_path:
         log_message(f"Snapshot downloaded directly into '{dest_path}'.", logger)
         return
     log_message(f"Copying from cache to '{dest_path}'...", logger)
-    shutil.copytree(cache_path, dest_path)
+    _copy_with_progress(cache_path, dest_path, logger)
     log_message("Download complete.", logger)
 
 
@@ -147,17 +204,23 @@ def download_snapshot(
 ) -> None:
     auth_token = token or os.environ.get("HF_TOKEN")
     log_message(f"Downloading snapshot for '{repo_id}'...", logger)
-    cache_path = snapshot_download(
-        repo_id=repo_id,
-        revision=revision,
-        token=auth_token,
-        local_files_only=False,
-    )
+    LogTqdm.log_callback = logger
+    LogTqdm._pct_state = {}
+    try:
+        cache_path = snapshot_download(
+            repo_id=repo_id,
+            revision=revision,
+            token=auth_token,
+            local_files_only=False,
+            tqdm_class=LogTqdm,
+        )
+    finally:
+        LogTqdm.log_callback = None
     if Path(cache_path) == dest_path:
         log_message(f"Snapshot downloaded directly into '{dest_path}'.", logger)
         return
     log_message(f"Copying snapshot from cache to '{dest_path}'...", logger)
-    shutil.copytree(cache_path, dest_path)
+    _copy_with_progress(cache_path, dest_path, logger)
     log_message("Snapshot copy complete.", logger)
 
 
@@ -233,6 +296,10 @@ class HFCloneGUI(PDFToolBase):
 
     def _append_log(self, text: str) -> None:
         print(text, flush=True)
+        # 进度回调来自工作线程，统一调度到主线程写入日志控件
+        self.root.after(0, self._insert_log, text)
+
+    def _insert_log(self, text: str) -> None:
         self.output.configure(state=tk.NORMAL)
         self.output.insert(tk.END, text + "\n")
         self.output.see(tk.END)

@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>扫雷游戏（浏览器版）</title>
+<style>
+  body {
+    font-family: "Microsoft YaHei", "Alibaba PuHuiTi 3.0", sans-serif;
+    background: #DCF2F9;
+    display: flex;
+    justify-content: center;
+    padding: 20px;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  #app {
+    background: #FFFFFF;
+    border: 1px solid #9CCFDF;
+    border-radius: 6px;
+    padding: 14px 16px;
+  }
+  #control {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 6px;
+    font-size: 14px;
+  }
+  #control label { color: #333; }
+  #difficulty {
+    font-size: 14px;
+    padding: 2px 4px;
+    margin-right: 10px;
+  }
+  #mine-count { color: #0078A0; font-weight: bold; width: 2.5em; display: inline-block; }
+  #time-label { color: #0060C0; font-weight: bold; width: 3em; display: inline-block; }
+  #restart {
+    margin-left: 10px;
+    font-size: 14px;
+    padding: 3px 14px;
+    cursor: pointer;
+    background: #7FC8DC;
+    color: #FFFFFF;
+    border: 1px solid #4CA0BC;
+    border-radius: 4px;
+  }
+  #restart:hover { background: #66BCD4; }
+  #hint {
+    color: #5A8FA3;
+    font-size: 12px;
+    margin-bottom: 8px;
+  }
+  #toast {
+    display: none;
+    margin-bottom: 8px;
+    padding: 6px 12px;
+    border-radius: 4px;
+    font-size: 14px;
+    font-weight: bold;
+    text-align: center;
+  }
+  #toast.lose { display: block; background: #FFE0E0; color: #C00000; border: 1px solid #FF8080; }
+  #toast.win { display: block; background: #E0FFE0; color: #008000; border: 1px solid #80C080; }
+  #board {
+    display: grid;
+    gap: 1px;
+    background: #6FB8CE;
+    border: 2px solid #6FB8CE;
+    width: fit-content;
+  }
+  .cell {
+    width: 28px;
+    height: 28px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 15px;
+    font-weight: bold;
+    background: #A8DDF0;
+    border-top: 2px solid #E6F8FF;
+    border-left: 2px solid #E6F8FF;
+    border-right: 2px solid #4E9CB8;
+    border-bottom: 2px solid #4E9CB8;
+    cursor: pointer;
+  }
+  .cell.revealed {
+    border: 1px solid #8FC7DA;
+    background: #E2F4FA;
+    cursor: default;
+  }
+  .cell.exploded { background: #FF4040; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="control">
+    <label for="difficulty">难度:</label>
+    <select id="difficulty">
+      <option value="初级" selected>初级</option>
+      <option value="中级">中级</option>
+      <option value="高级">高级</option>
+    </select>
+    <label>剩余雷数:</label><span id="mine-count">0</span>
+    <label>时间:</label><span id="time-label">0</span>
+    <button id="restart">重新开始</button>
+  </div>
+  <div id="hint">左键翻开格子，右键插旗/取消</div>
+  <div id="toast"></div>
+  <div id="board"></div>
+</div>
+
+<script>
+"use strict";
+
+// ---- 游戏逻辑（与 Python 版 MinesweeperLogic 一一对应）----
+
+const DIFFICULTIES = {
+  "初级": [9, 9, 10],    // 行, 列, 雷数
+  "中级": [16, 16, 40],
+  "高级": [16, 30, 99],
+};
+
+class MinesweeperLogic {
+  constructor() {
+    this.rows = 9;
+    this.cols = 9;
+    this.mines = 10;
+    this.reset();
+  }
+
+  setDifficulty(name) {
+    [this.rows, this.cols, this.mines] = DIFFICULTIES[name];
+    this.reset();
+  }
+
+  reset() {
+    // 重置局面，等待首次点击后再生成雷区
+    this.board = Array.from({ length: this.rows }, () => new Array(this.cols).fill(0));
+    this.revealed = Array.from({ length: this.rows }, () => new Array(this.cols).fill(false));
+    this.flagged = Array.from({ length: this.rows }, () => new Array(this.cols).fill(false));
+    this.minesPlaced = false;
+    this.gameOver = false;
+    this.won = false;
+    this.explodedCell = null;
+    this.revealedCount = 0;
+    this.flagCount = 0;
+  }
+
+  neighbors(r, c) {
+    // 返回 (r, c) 的合法邻居坐标列表
+    const result = [];
+    for (let dr = -1; dr <= 1; dr++) {
+      for (let dc = -1; dc <= 1; dc++) {
+        if (dr === 0 && dc === 0) continue;
+        const nr = r + dr, nc = c + dc;
+        if (nr >= 0 && nr < this.rows && nc >= 0 && nc < this.cols) {
+          result.push([nr, nc]);
+        }
+      }
+    }
+    return result;
+  }
+
+  placeMines(safeR, safeC) {
+    // 生成雷区，保证首次点击的格子及其周围无雷
+    const forbidden = new Set([[safeR, safeC], ...this.neighbors(safeR, safeC)]
+      .map(([r, c]) => r + "," + c));
+    const candidates = [];
+    for (let r = 0; r < this.rows; r++) {
+      for (let c = 0; c < this.cols; c++) {
+        if (!forbidden.has(r + "," + c)) candidates.push([r, c]);
+      }
+    }
+    // 部分洗牌：前 mines 个位置放雷
+    for (let i = 0; i < this.mines; i++) {
+      const j = i + Math.floor(Math.random() * (candidates.length - i));
+      [candidates[i], candidates[j]] = [candidates[j], candidates[i]];
+      const [r, c] = candidates[i];
+      this.board[r][c] = -1;
+    }
+    // 计算每个非雷格周围的雷数
+    for (let r = 0; r < this.rows; r++) {
+      for (let c = 0; c < this.cols; c++) {
+        if (this.board[r][c] === -1) continue;
+        this.board[r][c] = this.neighbors(r, c)
+          .filter(([nr, nc]) => this.board[nr][nc] === -1).length;
+      }
+    }
+    this.minesPlaced = true;
+  }
+
+  reveal(r, c) {
+    // 翻开格子，返回 [状态, 翻开坐标列表]
+    // exploded: 踩雷失败 / ok: 正常翻开(含洪水填充) / won: 达成胜利 / invalid: 无变化
+    if (this.gameOver || this.revealed[r][c] || this.flagged[r][c]) {
+      return ["invalid", []];
+    }
+    if (!this.minesPlaced) this.placeMines(r, c);
+    if (this.board[r][c] === -1) {
+      this.gameOver = true;
+      this.won = false;
+      this.explodedCell = [r, c];
+      this.revealed[r][c] = true;
+      return ["exploded", [[r, c]]];
+    }
+    // 洪水填充：数字为 0 时自动展开相邻空白区域
+    const changed = [];
+    const stack = [[r, c]];
+    while (stack.length) {
+      const [cr, cc] = stack.pop();
+      if (this.revealed[cr][cc] || this.flagged[cr][cc]) continue;
+      this.revealed[cr][cc] = true;
+      this.revealedCount++;
+      changed.push([cr, cc]);
+      if (this.board[cr][cc] === 0) {
+        stack.push(...this.neighbors(cr, cc));
+      }
+    }
+    if (this.revealedCount === this.rows * this.cols - this.mines) {
+      this.gameOver = true;
+      this.won = true;
+      return ["won", changed];
+    }
+    return ["ok", changed];
+  }
+
+  toggleFlag(r, c) {
+    // 插旗/取消插旗，返回变化后的旗子状态；已翻开或游戏结束时返回 null
+    if (this.gameOver || this.revealed[r][c]) return null;
+    this.flagged[r][c] = !this.flagged[r][c];
+    this.flagCount += this.flagged[r][c] ? 1 : -1;
+    return this.flagged[r][c];
+  }
+
+  remainingMines() {
+    // 剩余雷数 = 总雷数 - 已插旗数
+    return this.mines - this.flagCount;
+  }
+}
+
+// ---- 界面渲染与交互 ----
+
+const NUMBER_COLORS = {
+  1: "#0000FF", 2: "#008000", 3: "#FF0000", 4: "#000080",
+  5: "#800000", 6: "#008080", 7: "#000000", 8: "#808080",
+};
+
+const game = new MinesweeperLogic();
+const boardEl = document.getElementById("board");
+const mineCountEl = document.getElementById("mine-count");
+const timeEl = document.getElementById("time-label");
+const toastEl = document.getElementById("toast");
+const difficultyEl = document.getElementById("difficulty");
+
+let cells = [];        // cells[r][c] 对应格子 DOM
+let timerRunning = false;
+let startTime = null;
+let timerId = null;
+
+function elapsedSeconds() {
+  return startTime === null ? 0 : Math.floor((Date.now() - startTime) / 1000);
+}
+
+function startTimer() {
+  // 首次翻开格子后启动计时
+  startTime = Date.now();
+  timerRunning = true;
+  timerId = setInterval(() => {
+    if (timerRunning) timeEl.textContent = String(elapsedSeconds());
+  }, 500);
+}
+
+function stopTimer() {
+  timerRunning = false;
+  startTime = null;
+  if (timerId !== null) { clearInterval(timerId); timerId = null; }
+  timeEl.textContent = "0";
+}
+
+function newGame() {
+  stopTimer();
+  toastEl.className = "";
+  toastEl.textContent = "";
+  game.setDifficulty(difficultyEl.value);
+  buildGrid();
+  updateStatus();
+}
+
+function buildGrid() {
+  // 重建格子网格
+  boardEl.innerHTML = "";
+  boardEl.style.gridTemplateColumns = `repeat(${game.cols}, 28px)`;
+  cells = [];
+  for (let r = 0; r < game.rows; r++) {
+    const row = [];
+    for (let c = 0; c < game.cols; c++) {
+      const div = document.createElement("div");
+      div.className = "cell";
+      div.addEventListener("click", () => onReveal(r, c));
+      div.addEventListener("contextmenu", (e) => {
+        e.preventDefault();
+        onFlag(r, c);
+      });
+      boardEl.appendChild(div);
+      row.push(div);
+    }
+    cells.push(row);
+  }
+}
+
+function onReveal(r, c) {
+  const [status, changed] = game.reveal(r, c);
+  if (status === "invalid") return;
+  if (changed.length && startTime === null) startTimer();
+  for (const [cr, cc] of changed) renderCell(cr, cc);
+  updateStatus();
+  if (status === "exploded") {
+    stopTimer();
+    renderMines();
+    cells[r][c].classList.add("exploded");
+    showToast("lose", `踩到地雷了！用时 ${elapsedSeconds()} 秒`);
+  } else if (status === "won") {
+    stopTimer();
+    showToast("win", `恭喜你赢了！用时 ${elapsedSeconds()} 秒`);
+  }
+}
+
+function onFlag(r, c) {
+  const flagged = game.toggleFlag(r, c);
+  if (flagged === null) return;
+  cells[r][c].textContent = flagged ? "🚩" : "";
+  cells[r][c].style.color = "#C00000";
+  updateStatus();
+}
+
+function renderCell(r, c) {
+  // 渲染单个已翻开的格子
+  const el = cells[r][c];
+  const value = game.board[r][c];
+  el.classList.add("revealed");
+  el.textContent = value > 0 ? String(value) : "";
+  el.style.color = NUMBER_COLORS[value] || "#000000";
+}
+
+function renderMines() {
+  // 游戏失败后展示所有地雷（错插旗的打叉）
+  for (let r = 0; r < game.rows; r++) {
+    for (let c = 0; c < game.cols; c++) {
+      const isMine = game.board[r][c] === -1;
+      const el = cells[r][c];
+      if (isMine && !game.flagged[r][c]) {
+        el.classList.add("revealed");
+        el.textContent = "💣";
+      } else if (!isMine && game.flagged[r][c]) {
+        el.classList.add("revealed");
+        el.textContent = "❌";
+      }
+    }
+  }
+}
+
+function updateStatus() {
+  mineCountEl.textContent = String(game.remainingMines());
+}
+
+function showToast(kind, text) {
+  toastEl.className = kind;
+  toastEl.textContent = text;
+}
+
+document.getElementById("restart").addEventListener("click", newGame);
+difficultyEl.addEventListener("change", newGame);
+// 屏蔽整个棋盘区域的浏览器右键菜单
+boardEl.addEventListener("contextmenu", (e) => e.preventDefault());
+
+newGame();
+</script>
+</body>
+</html>

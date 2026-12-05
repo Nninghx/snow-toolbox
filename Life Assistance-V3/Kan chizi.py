@@ -10,8 +10,6 @@ import time
 import re
 import collections
 import random
-import subprocess
-import importlib.util
 import json
 from pathlib import Path
 from datetime import datetime, timedelta
@@ -103,41 +101,6 @@ def remove_pool_from_temp_file(items_id: str) -> bool:
     except Exception as exc:
         print(f"回写 temp_pools.json 失败: {exc}")
         return False
-
-# 自动检查并补齐运行时依赖，避免首次启动时缺包报错
-
-def ensure_runtime_dependencies():
-    required_modules = {
-        "requests": "requests>=2.28",
-        "pyautogui": "pyautogui>=0.9.53",
-        "pyperclip": "pyperclip>=1.8.2",
-        "selenium": "selenium>=4.0",
-        "webdriver_manager": "webdriver-manager>=4.0",
-    }
-
-    missing = []
-    for module_name, requirement in required_modules.items():
-        if importlib.util.find_spec(module_name) is None:
-            missing.append(requirement)
-
-    if not missing:
-        return True
-
-    print(f"检测到缺失依赖，正在自动安装: {', '.join(missing)}")
-
-    try:
-        subprocess.check_call(
-            [sys.executable, "-m", "pip", "install", *missing],
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-        )
-        print("依赖安装完成")
-        return True
-    except Exception as exc:
-        print(f"自动安装依赖失败: {exc}")
-        return False
-
-ensure_runtime_dependencies()
 
 try:
     import requests
@@ -1109,7 +1072,7 @@ class PoolMonitorApp:
         if self.http_session:
             try:
                 self.http_session.close()
-            except:
+            except Exception:
                 pass
             self.http_session = None
         if REQUESTS_AVAILABLE:
@@ -1118,7 +1081,7 @@ class PoolMonitorApp:
         if self.driver:
             try:
                 self.driver.quit()
-            except:
+            except Exception:
                 pass
             self.driver = None
 
@@ -1758,7 +1721,7 @@ class PoolMonitorApp:
                             break
                         try:
                             self.driver.quit()
-                        except:
+                        except Exception:
                             pass
                         self.driver = None
                         time.sleep(5)
@@ -1998,7 +1961,7 @@ class PoolMonitorApp:
         if self.driver:
             try:
                 self.driver.quit()
-            except:
+            except Exception:
                 pass
         self.root.destroy()
 

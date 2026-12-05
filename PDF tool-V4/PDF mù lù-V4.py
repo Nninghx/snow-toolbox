@@ -1,4 +1,4 @@
-﻿# -*- coding: utf-8 -*-
+# -*- coding: utf-8 -*-
 # 禁止生成 .pyc 文件
 import sys
 sys.dont_write_bytecode = True
@@ -54,7 +54,8 @@ def run_startup_preflight():
             raise RuntimeError("公共基类未成功加载字体")
 
         font_family = current_font[0]
-        return True, font_family
+        icon_path = getattr(base, 'icon_path', None)
+        return font_family, icon_path
     except Exception as exc:
         if root.winfo_exists():
             root.destroy()
@@ -64,10 +65,7 @@ def run_startup_preflight():
             root.destroy()
 
 
-STARTUP_OK, APP_FONT_FAMILY = run_startup_preflight()
-if not STARTUP_OK:
-    raise RuntimeError("启动前置检查失败：项目自带字体无法使用")
-
+APP_FONT_FAMILY, APP_ICON_PATH = run_startup_preflight()
 # PyMuPDF：读取书签、创建目录页、插入内部跳转链接（本地已安装）
 import fitz
 
@@ -102,12 +100,11 @@ class PDFTOCApp:
         page.window.center()
         page.padding = 16
         page.theme_mode = ft.ThemeMode.LIGHT
-
-        # 设置窗口图标
-        icon_path = get_project_root() / 'Image' / 'icon.ico'
-        if icon_path.exists():
-            page.window.icon = str(icon_path)
-
+        # 全局主题：统一字体族，避免逐控件重复指定 font_family
+        page.theme = ft.Theme(font_family=self.font_family)
+        # 窗口图标由基类暴露的 APP_ICON_PATH 提供，不再本地解析
+        if APP_ICON_PATH:
+            page.window.icon = APP_ICON_PATH
         # 文件选择 / 保存对话框
         self.file_picker = ft.FilePicker(on_result=self.on_file_picked)
         self.save_picker = ft.FilePicker(on_result=self.on_save_picked)
@@ -118,11 +115,9 @@ class PDFTOCApp:
             "未选择文件",
             size=13,
             color=ft.Colors.BLUE_GREY_500,
-            font_family=self.font_family,
             expand=True,
             no_wrap=True,
-            overflow=ft.TextOverflow.ELLIPSIS,
-        )
+            overflow=ft.TextOverflow.ELLIPSIS)
         file_card = self._make_card(
             "PDF文件",
             ft.Row(
@@ -132,37 +127,29 @@ class PDFTOCApp:
                     ft.ElevatedButton("选择文件", icon=ft.Icons.UPLOAD_FILE, on_click=self.select_file),
                 ],
                 vertical_alignment=ft.CrossAxisAlignment.CENTER,
-                spacing=8,
-            ),
-        )
+                spacing=8))
 
         # 书签信息与预览卡片
         self.bookmark_stat = ft.Text(
             "请选择 PDF 文件后自动读取书签",
             size=13,
-            color=ft.Colors.BLUE_GREY_700,
-            font_family=self.font_family,
-        )
+            color=ft.Colors.BLUE_GREY_700)
         self.preview_col = ft.Column(spacing=2)
         preview_box = ft.Container(
             content=ft.Column(
                 [self.preview_col],
                 scroll=ft.ScrollMode.AUTO,
-                expand=True,
-            ),
+                expand=True),
             height=180,
             padding=ft.padding.all(10),
             border_radius=8,
             bgcolor=ft.Colors.BLUE_GREY_50,
-            border=ft.border.all(1, ft.Colors.GREY_200),
-        )
+            border=ft.border.all(1, ft.Colors.GREY_200))
         bookmarks_card = self._make_card(
             "书签内容（将生成可点击的目录）",
             ft.Column(
                 [self.bookmark_stat, preview_box],
-                spacing=8,
-            ),
-        )
+                spacing=8))
 
         # 目录样式设置卡片
         self.title_field = ft.TextField(
@@ -170,22 +157,18 @@ class PDFTOCApp:
             value="目录",
             border_radius=8,
             content_padding=ft.padding.all(10),
-            text_size=14,
-            text_style=ft.TextStyle(font_family=self.font_family),
-        )
+            text_size=14)
         self.size_drop = ft.Dropdown(
             label="字体大小",
             value="11",
             border_radius=8,
             content_padding=ft.padding.symmetric(horizontal=10),
             text_size=14,
-            options=[ft.dropdown.Option(str(v)) for v in (9, 10, 11, 12, 13, 14)],
-        )
+            options=[ft.dropdown.Option(str(v)) for v in (9, 10, 11, 12, 13, 14)])
         self.show_page_switch = ft.Switch(
             label="目录项右侧显示页码",
             value=True,
-            active_color=ft.Colors.BLUE,
-        )
+            active_color=ft.Colors.BLUE)
         options_card = self._make_card(
             "目录样式",
             ft.Column(
@@ -193,9 +176,7 @@ class PDFTOCApp:
                     ft.Row([self.title_field, self.size_drop], spacing=12),
                     self.show_page_switch,
                 ],
-                spacing=6,
-            ),
-        )
+                spacing=6))
 
         # 进度条与操作按钮
         self.progress = ft.ProgressBar(
@@ -204,19 +185,17 @@ class PDFTOCApp:
             bgcolor=ft.Colors.GREY_200,
             bar_height=6,
             border_radius=4,
-            expand=True,
-        )
-        self.progress_text = ft.Text("", size=12, color=ft.Colors.BLUE_GREY_700, font_family=self.font_family)
+            expand=True)
+        self.progress_text = ft.Text("", size=12, color=ft.Colors.BLUE_GREY_700)
         self.gen_button = ft.ElevatedButton(
             "生成目录",
             icon=ft.Icons.MENU_BOOK,
             on_click=self.generate_toc,
-            height=40,
-        )
+            height=40)
 
         # 底部状态栏
-        self.status_text = ft.Text("就绪", size=13, color=ft.Colors.BLUE_GREY_700, font_family=self.font_family)
-        self.stats_text = ft.Text(size=13, color=ft.Colors.BLUE_GREY_700, font_family=self.font_family)
+        self.status_text = ft.Text("就绪", size=13, color=ft.Colors.BLUE_GREY_700)
+        self.stats_text = ft.Text(size=13, color=ft.Colors.BLUE_GREY_700)
 
         page.add(
             ft.Column(
@@ -224,11 +203,10 @@ class PDFTOCApp:
                     ft.Row(
                         [
                             ft.Icon(ft.Icons.MENU_BOOK, size=32, color=ft.Colors.BLUE),
-                            ft.Text("PDF目录", size=28, weight=ft.FontWeight.BOLD, font_family=self.font_family),
+                            ft.Text("PDF目录", size=28, weight=ft.FontWeight.BOLD),
                         ],
                         vertical_alignment=ft.CrossAxisAlignment.CENTER,
-                        spacing=10,
-                    ),
+                        spacing=10),
                     ft.Divider(thickness=1, opacity=0.3),
                     file_card,
                     bookmarks_card,
@@ -236,25 +214,21 @@ class PDFTOCApp:
                     ft.Row(
                         [self.progress, self.progress_text],
                         vertical_alignment=ft.CrossAxisAlignment.CENTER,
-                        spacing=10,
-                    ),
+                        spacing=10),
                     ft.Row([self.gen_button], alignment=ft.MainAxisAlignment.END),
                     ft.Container(
                         content=ft.Row(
                             [self.status_text, self.stats_text],
                             alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
-                            vertical_alignment=ft.CrossAxisAlignment.CENTER,
-                        ),
+                            vertical_alignment=ft.CrossAxisAlignment.CENTER),
                         padding=ft.padding.symmetric(vertical=8, horizontal=12),
                         bgcolor=ft.Colors.BLUE_GREY_50,
                         border_radius=8,
-                        border=ft.border.all(1, ft.Colors.GREY_300),
-                    ),
+                        border=ft.border.all(1, ft.Colors.GREY_300)),
                 ],
                 expand=True,
                 spacing=10,
-                scroll=ft.ScrollMode.AUTO,
-            )
+                scroll=ft.ScrollMode.AUTO)
         )
 
     def _make_card(self, title, content):
@@ -266,18 +240,14 @@ class PDFTOCApp:
                         title,
                         size=13,
                         weight=ft.FontWeight.BOLD,
-                        color=ft.Colors.BLUE_GREY_700,
-                        font_family=self.font_family,
-                    ),
+                        color=ft.Colors.BLUE_GREY_700),
                     content,
                 ],
-                spacing=8,
-            ),
+                spacing=8),
             padding=ft.padding.all(12),
             border_radius=10,
             bgcolor=ft.Colors.WHITE,
-            border=ft.border.all(1, ft.Colors.GREY_200),
-        )
+            border=ft.border.all(1, ft.Colors.GREY_200))
 
     # ---------- 文件选择与书签读取 ----------
     def select_file(self, e):
@@ -285,8 +255,7 @@ class PDFTOCApp:
             dialog_title="选择PDF文件",
             allow_multiple=False,
             file_type=ft.FilePickerFileType.CUSTOM,
-            allowed_extensions=["pdf"],
-        )
+            allowed_extensions=["pdf"])
 
     def on_file_picked(self, e):
         if not e.files:
@@ -346,20 +315,16 @@ class PDFTOCApp:
                     f"{indent}{title}   · 第 {page_num} 页",
                     size=12,
                     color=ft.Colors.BLUE_GREY_800,
-                    font_family=self.font_family,
                     no_wrap=False,
                     max_lines=1,
-                    overflow=ft.TextOverflow.ELLIPSIS,
-                )
+                    overflow=ft.TextOverflow.ELLIPSIS)
             )
         if len(toc) > self.PREVIEW_LIMIT:
             rows.append(
                 ft.Text(
                     f"… 共 {len(toc)} 项，仅预览前 {self.PREVIEW_LIMIT} 项",
                     size=12,
-                    color=ft.Colors.BLUE_GREY_500,
-                    font_family=self.font_family,
-                )
+                    color=ft.Colors.BLUE_GREY_500)
             )
         self.preview_col.controls = rows
         self.show_status(f"已读取 {len(toc)} 个书签，点击\"生成目录\"开始")
@@ -383,8 +348,7 @@ class PDFTOCApp:
         self.save_picker.save_file(
             dialog_title="保存带目录的PDF",
             file_name=f"{base_name}_目录.pdf",
-            allowed_extensions=["pdf"],
-        )
+            allowed_extensions=["pdf"])
 
     def on_save_picked(self, e):
         if not e.path:
@@ -403,9 +367,8 @@ class PDFTOCApp:
 
         threading.Thread(
             target=self._do_generate,
-            args=(output_path,),
-            daemon=True,
-        ).start()
+            args=(output_path),
+            daemon=True).start()
 
     def _load_font(self):
         """懒加载 PyMuPDF 字体对象（仅在工作线程内使用）"""
@@ -513,8 +476,7 @@ class PDFTOCApp:
                         fitz.Point(margin_x, divider_y),
                         fitz.Point(page_w - margin_x, divider_y),
                         color=divider_color,
-                        width=0.8,
-                    )
+                        width=0.8)
 
                     start = di * rows_per_page
                     end = min(start + rows_per_page, total_items)
@@ -536,8 +498,7 @@ class PDFTOCApp:
                     tw_body.write_text(pg)
                     self._update_progress(
                         0.4 + 0.5 * (di + 1) / dir_page_count,
-                        f"绘制目录 {di + 1}/{dir_page_count}",
-                    )
+                        f"绘制目录 {di + 1}/{dir_page_count}")
 
                 # 添加可点击跳转链接：目录页在前，正文整体后移 dir_page_count 页
                 total_pages = doc.page_count
@@ -574,8 +535,7 @@ class PDFTOCApp:
                     f"目录页数：{dir_page_count} 页（已插入文档最前）\n"
                     f"跳转链接：{fixed} 个\n"
                     f"保存到: {output_path}",
-                    open_folder=os.path.dirname(output_path) if output_path else None,
-                )
+                    open_folder=os.path.dirname(output_path) if output_path else None)
             except Exception as err:
                 try:
                     doc.close()
@@ -602,10 +562,9 @@ class PDFTOCApp:
         """显示状态消息（底部状态栏 + SnackBar）"""
         self.status_text.value = message
         self.page.snack_bar = ft.SnackBar(
-            ft.Text(message, font_family=self.font_family),
+            ft.Text(message),
             bgcolor=ft.Colors.GREEN if success else ft.Colors.RED,
-            open=True,
-        )
+            open=True)
         self.page.update()
 
     def show_info(self, title: str, message: str, open_folder: str = None):
@@ -621,10 +580,9 @@ class PDFTOCApp:
             actions.append(ft.TextButton("打开所在文件夹", on_click=_open))
         actions.append(ft.TextButton("关闭", on_click=lambda e: self.close_dialog()))
         self.page.dialog = ft.AlertDialog(
-            title=ft.Text(title, font_family=self.font_family),
-            content=ft.Text(message, font_family=self.font_family),
-            actions=actions,
-        )
+            title=ft.Text(title),
+            content=ft.Text(message),
+            actions=actions)
         self.page.dialog.open = True
         self.page.update()
 

@@ -111,6 +111,9 @@ class PDFToolBase:
     def __init__(self, root):
         """基础初始化：授权检查 -> 窗口图标 -> 字体加载"""
         self.root = root
+        # 公共属性：供调用方（Flet 子工具）直接读取，避免各自重复解析路径
+        self.icon_path = None
+        self.font_family = None
         if not self.check_license():
             messagebox.showerror(
                 "错误",
@@ -124,11 +127,14 @@ class PDFToolBase:
         """获取项目根目录（复用模块级函数，避免重复实现）"""
         return get_project_root_path()
     def set_window_icon(self):
-        """设置应用程序窗口图标"""
+        """设置应用程序窗口图标；同时把 icon.ico 绝对路径暴露为 self.icon_path 供 Flet 子工具复用"""
         project_root = self._get_project_root()
         image_dir = project_root / "Image"
         icon_ico_path = image_dir / "icon.ico"
         icon_png_path = image_dir / "icon.png"
+        # 记录图标路径（存在与否均记录，供调用方决定是否使用；Flet 端 page.window.icon 需要 str）
+        if icon_ico_path.exists():
+            self.icon_path = str(icon_ico_path)
         # Windows系统设置应用ID
         if os.name == 'nt':
             try:
@@ -212,6 +218,8 @@ class PDFToolBase:
             raise RuntimeError(f"无法加载项目自带字体：{font_path}，错误：{e}") from e
         self.root.option_add("*Font", (font_family, 10))
         self.current_font = (font_family, 10)
+        # 显式暴露字体族名，避免调用方通过 getattr 探测内部字段（Feature Envy）
+        self.font_family = font_family
     def apply_font_to_widgets(self, widgets=None):
         """为指定控件列表应用字体"""
         if widgets is None:

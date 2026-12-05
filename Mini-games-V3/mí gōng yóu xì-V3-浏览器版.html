@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>迷宫游戏（浏览器版）</title>
+<style>
+  body {
+    font-family: "Microsoft YaHei", "Alibaba PuHuiTi 3.0", sans-serif;
+    background: #F0F0F0;
+    display: flex;
+    justify-content: center;
+    padding: 20px;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  #app {
+    background: #FFFFFF;
+    border: 1px solid #C0C0C0;
+    border-radius: 6px;
+    padding: 14px 16px;
+    display: inline-block;
+  }
+  #control {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 8px;
+    font-size: 14px;
+    flex-wrap: wrap;
+  }
+  #control label { color: #333; }
+  #difficulty {
+    font-size: 14px;
+    padding: 2px 4px;
+  }
+  #steps { color: #0066CC; font-weight: bold; min-width: 2em; display: inline-block; }
+  #timer { color: #C00000; font-weight: bold; min-width: 2em; display: inline-block; }
+  button {
+    font-size: 13px;
+    padding: 3px 12px;
+    cursor: pointer;
+    border: 1px solid #999;
+    border-radius: 3px;
+    background: #F5F5F5;
+  }
+  button:hover { background: #E0E0E0; }
+  #hint-text {
+    color: #606060;
+    font-size: 12px;
+    margin-bottom: 6px;
+  }
+  canvas {
+    border: 1px solid #999999;
+    display: block;
+    background: #FFFFFF;
+  }
+  #overlay {
+    display: none;
+    position: absolute;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(0,0,0,0.55);
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    color: #FFFFFF;
+    border-radius: 4px;
+  }
+  #overlay h2 { font-size: 28px; color: #FFD700; margin: 0 0 12px 0; }
+  #overlay p { font-size: 16px; margin: 4px 0; }
+  #overlay .sub { font-size: 13px; color: #CCCCCC; margin-top: 10px; }
+  #canvas-wrap { position: relative; display: inline-block; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="control">
+    <label for="difficulty">难度:</label>
+    <select id="difficulty">
+      <option value="初级" selected>初级</option>
+      <option value="中级">中级</option>
+      <option value="高级">高级</option>
+    </select>
+    <label>步数:</label><span id="steps">0</span>
+    <label>时间:</label><span id="timer">0</span>
+    <button id="restart">重新开始</button>
+  </div>
+  <div id="hint-text">使用方向键或 WASD 移动</div>
+  <div id="canvas-wrap">
+    <canvas id="maze-canvas"></canvas>
+    <div id="overlay">
+      <h2>恭喜通关！</h2>
+      <p id="overlay-info"></p>
+      <p class="sub">点击「重新开始」再来一局</p>
+    </div>
+  </div>
+</div>
+
+<script>
+"use strict";
+
+// ---- 迷宫游戏逻辑（与 Python 版 MazeLogic 一一对应）----
+
+const DIFFICULTIES = {
+  "初级": [11, 11],
+  "中级": [21, 21],
+  "高级": [31, 31],
+};
+
+const CELL_SIZES = { "初级": 24, "中级": 16, "高级": 11 };
+
+class MazeLogic {
+  constructor() {
+    this.rows = 11;
+    this.cols = 11;
+    this.reset();
+  }
+
+  setDifficulty(name) {
+    [this.rows, this.cols] = DIFFICULTIES[name];
+    this.reset();
+  }
+
+  reset() {
+    this.grid = this._generateMaze(this.rows, this.cols);
+    this.start = [1, 1];
+    this.end = [2 * this.rows - 1, 2 * this.cols - 1];
+    this.player = [1, 1];
+    this.steps = 0;
+    this.won = false;
+  }
+
+  _generateMaze(rows, cols) {
+    // 随机 Kruskal 算法 + 并查集，生成完美迷宫
+    const h = 2 * rows + 1, w = 2 * cols + 1;
+    const grid = Array.from({ length: h }, () => new Array(w).fill(1));
+
+    // 挖空所有房间格（奇数行奇数列）
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        grid[2 * r + 1][2 * c + 1] = 0;
+      }
+    }
+
+    // 并查集（路径压缩 + 按秩合并）
+    const parent = Array.from({ length: rows * cols }, (_, i) => i);
+    const rank = new Array(rows * cols).fill(0);
+    function find(x) {
+      while (parent[x] !== x) {
+        parent[x] = parent[parent[x]];
+        x = parent[x];
+      }
+      return x;
+    }
+    function union(a, b) {
+      let ra = find(a), rb = find(b);
+      if (ra === rb) return false;
+      if (rank[ra] < rank[rb]) { [ra, rb] = [rb, ra]; }
+      parent[rb] = ra;
+      if (rank[ra] === rank[rb]) rank[ra]++;
+      return true;
+    }
+
+    // 收集所有内墙（相邻房间之间的墙）
+    const walls = [];
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        if (c + 1 < cols) {
+          walls.push([2 * r + 1, 2 * c + 2, r * cols + c, r * cols + c + 1]);
+        }
+        if (r + 1 < rows) {
+          walls.push([2 * r + 2, 2 * c + 1, r * cols + c, (r + 1) * cols + c]);
+        }
+      }
+    }
+
+    // Fisher-Yates 洗牌
+    for (let i = walls.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [walls[i], walls[j]] = [walls[j], walls[i]];
+    }
+
+    // 逐个尝试打通：若两侧房间尚未连通则合并并挖开墙
+    for (const [wr, wc, id1, id2] of walls) {
+      if (union(id1, id2)) grid[wr][wc] = 0;
+    }
+
+    return grid;
+  }
+
+  canMove(direction) {
+    if (this.won) return false;
+    const [r, c] = this.player;
+    const [dr, dc] = direction;
+    const nr = r + dr, nc = c + dc;
+    if (nr >= 0 && nr < this.grid.length && nc >= 0 && nc < this.grid[0].length) {
+      return this.grid[nr][nc] === 0;
+    }
+    return false;
+  }
+
+  move(direction) {
+    if (!this.canMove(direction)) return false;
+    const [dr, dc] = direction;
+    this.player = [this.player[0] + dr, this.player[1] + dc];
+    this.steps++;
+    if (this.player[0] === this.end[0] && this.player[1] === this.end[1]) {
+      this.won = true;
+    }
+    return true;
+  }
+}
+
+// ---- 界面渲染与交互 ----
+
+const game = new MazeLogic();
+const canvas = document.getElementById("maze-canvas");
+const ctx = canvas.getContext("2d");
+const stepsEl = document.getElementById("steps");
+const timerEl = document.getElementById("timer");
+const difficultyEl = document.getElementById("difficulty");
+const overlayEl = document.getElementById("overlay");
+const overlayInfoEl = document.getElementById("overlay-info");
+
+let timerRunning = false;
+let startTime = null;
+let timerId = null;
+
+function elapsedSeconds() {
+  return startTime === null ? 0 : Math.floor((Date.now() - startTime) / 1000);
+}
+
+function startTimer() {
+  startTime = Date.now();
+  timerRunning = true;
+  timerId = setInterval(() => {
+    if (timerRunning) timerEl.textContent = String(elapsedSeconds());
+  }, 500);
+}
+
+function stopTimer() {
+  timerRunning = false;
+  if (timerId !== null) { clearInterval(timerId); timerId = null; }
+}
+
+function draw() {
+  const diff = difficultyEl.value;
+  const cell = CELL_SIZES[diff];
+  const grid = game.grid;
+  const rows = grid.length, cols = grid[0].length;
+  const cw = cols * cell, ch = rows * cell;
+
+  canvas.width = cw;
+  canvas.height = ch;
+
+  // 背景
+  ctx.fillStyle = "#FFFFFF";
+  ctx.fillRect(0, 0, cw, ch);
+
+  // 绘制墙壁
+  ctx.strokeStyle = "#333333";
+  ctx.lineWidth = 2;
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      if (grid[r][c] !== 1) continue;
+      // 下边
+      if (r + 1 >= rows || grid[r + 1][c] === 0) {
+        ctx.beginPath();
+        ctx.moveTo(c * cell, (r + 1) * cell);
+        ctx.lineTo((c + 1) * cell, (r + 1) * cell);
+        ctx.stroke();
+      }
+      // 右边
+      if (c + 1 >= cols || grid[r][c + 1] === 0) {
+        ctx.beginPath();
+        ctx.moveTo((c + 1) * cell, r * cell);
+        ctx.lineTo((c + 1) * cell, (r + 1) * cell);
+        ctx.stroke();
+      }
+      // 上边
+      if (r === 0 || grid[r - 1][c] === 0) {
+        ctx.beginPath();
+        ctx.moveTo(c * cell, r * cell);
+        ctx.lineTo((c + 1) * cell, r * cell);
+        ctx.stroke();
+      }
+      // 左边
+      if (c === 0 || grid[r][c - 1] === 0) {
+        ctx.beginPath();
+        ctx.moveTo(c * cell, r * cell);
+        ctx.lineTo(c * cell, (r + 1) * cell);
+        ctx.stroke();
+      }
+    }
+  }
+
+  // 起点
+  const [sr, sc] = game.start;
+  ctx.fillStyle = "#4CAF50";
+  ctx.fillRect(sc * cell + 1, sr * cell + 1, cell - 2, cell - 2);
+
+  // 终点
+  const [er, ec] = game.end;
+  ctx.fillStyle = "#F44336";
+  ctx.fillRect(ec * cell + 1, er * cell + 1, cell - 2, cell - 2);
+
+  // 玩家
+  const [pr, pc] = game.player;
+  const pad = Math.max(Math.floor(cell / 5), 2);
+  ctx.fillStyle = "#2196F3";
+  ctx.strokeStyle = "#1565C0";
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.arc(
+    pc * cell + cell / 2,
+    pr * cell + cell / 2,
+    (cell - 2 * pad) / 2,
+    0, Math.PI * 2
+  );
+  ctx.fill();
+  ctx.stroke();
+}
+
+function onKey(e) {
+  let direction = null;
+  switch (e.key) {
+    case "ArrowUp": case "w": case "W": direction = [-1, 0]; break;
+    case "ArrowDown": case "s": case "S": direction = [1, 0]; break;
+    case "ArrowLeft": case "a": case "A": direction = [0, -1]; break;
+    case "ArrowRight": case "d": case "D": direction = [0, 1]; break;
+  }
+  if (direction) {
+    e.preventDefault();
+    if (game.move(direction)) {
+      stepsEl.textContent = String(game.steps);
+      draw();
+      if (game.won) onWin();
+    }
+  }
+}
+
+function onWin() {
+  stopTimer();
+  const elapsed = elapsedSeconds();
+  overlayInfoEl.textContent = `用时 ${elapsed} 秒  步数 ${game.steps}`;
+  overlayEl.style.display = "flex";
+}
+
+function newGame() {
+  stopTimer();
+  overlayEl.style.display = "none";
+
+  const diff = difficultyEl.value;
+  game.setDifficulty(diff);
+  stepsEl.textContent = "0";
+  timerEl.textContent = "0";
+  draw();
+  startTimer();
+}
+
+// ---- 事件绑定 ----
+document.addEventListener("keydown", onKey);
+document.getElementById("restart").addEventListener("click", newGame);
+difficultyEl.addEventListener("change", newGame);
+
+// 启动
+newGame();
+</script>
+</body>
+</html>

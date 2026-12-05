@@ -1,4 +1,4 @@
-﻿# 禁止生成 .pyc 文件
+# 禁止生成 .pyc 文件
 import sys
 sys.dont_write_bytecode = True
 
@@ -55,7 +55,8 @@ def run_startup_preflight():
             raise RuntimeError("公共基类未成功加载字体")
 
         font_family = current_font[0]
-        return True, font_family
+        icon_path = getattr(base, 'icon_path', None)
+        return font_family, icon_path
     except Exception as exc:
         if root.winfo_exists():
             root.destroy()
@@ -65,11 +66,7 @@ def run_startup_preflight():
             root.destroy()
 
 
-STARTUP_OK, APP_FONT_FAMILY = run_startup_preflight()
-if not STARTUP_OK:
-    raise RuntimeError("启动前置检查失败：项目自带字体无法使用")
-
-
+APP_FONT_FAMILY, APP_ICON_PATH = run_startup_preflight()
 class PDFCompressorApp:
     # 压缩档位：(最大边长限制, JPEG 质量)；无损档不处理图片
     LEVELS = {
@@ -100,12 +97,11 @@ class PDFCompressorApp:
         page.window.center()
         page.padding = 16
         page.theme_mode = ft.ThemeMode.LIGHT
-
-        # 设置窗口图标
-        icon_path = get_project_root() / 'Image' / 'icon.ico'
-        if icon_path.exists():
-            page.window.icon = str(icon_path)
-
+        # 全局主题：统一字体族，避免逐控件重复指定 font_family
+        page.theme = ft.Theme(font_family=self.font_family)
+        # 窗口图标由基类暴露的 APP_ICON_PATH 提供，不再本地解析
+        if APP_ICON_PATH:
+            page.window.icon = APP_ICON_PATH
         # 文件选择 / 目录选择对话框
         self.file_picker = ft.FilePicker(on_result=self.on_files_picked)
         self.dir_picker = ft.FilePicker(on_result=self.on_dir_picked)
@@ -116,14 +112,12 @@ class PDFCompressorApp:
             "添加文件",
             icon=ft.Icons.ADD_CIRCLE_OUTLINE,
             on_click=self.add_files,
-            height=36,
-        )
+            height=36)
         self.clear_btn = ft.TextButton(
             "清空列表",
             icon=ft.Icons.DELETE_SWEEP,
-            on_click=self.confirm_clear,
-        )
-        self.stats_text = ft.Text(size=13, color=ft.Colors.BLUE_GREY_700, font_family=self.font_family)
+            on_click=self.confirm_clear)
+        self.stats_text = ft.Text(size=13, color=ft.Colors.BLUE_GREY_700)
         toolbar_card = self._make_card(
             "文件操作",
             ft.Row(
@@ -134,9 +128,7 @@ class PDFCompressorApp:
                     self.stats_text,
                 ],
                 vertical_alignment=ft.CrossAxisAlignment.CENTER,
-                spacing=8,
-            ),
-        )
+                spacing=8))
 
         # 压缩列表卡片（可扩展滚动）
         self.file_rows = ft.Column(spacing=6, scroll=ft.ScrollMode.AUTO, expand=True)
@@ -144,18 +136,14 @@ class PDFCompressorApp:
             "暂无文件，点击「添加文件」选择要压缩的PDF",
             size=13,
             color=ft.Colors.BLUE_GREY_500,
-            font_family=self.font_family,
-            text_align=ft.TextAlign.CENTER,
-        )
+            text_align=ft.TextAlign.CENTER)
         list_card = self._make_card(
             "压缩列表（显示压缩前后大小与压缩率）",
             ft.Column(
                 [self._list_header_row(), self.file_rows, self.empty_hint],
                 spacing=8,
-                expand=True,
-            ),
-            expand=True,
-        )
+                expand=True),
+            expand=True)
 
         # 压缩设置卡片
         setting_card = self._make_card(
@@ -166,9 +154,7 @@ class PDFCompressorApp:
                     ft.Divider(thickness=1, opacity=0.3),
                     self._build_output_setting(),
                 ],
-                spacing=8,
-            ),
-        )
+                spacing=8))
 
         # 进度条与压缩按钮
         self.progress = ft.ProgressBar(
@@ -177,18 +163,16 @@ class PDFCompressorApp:
             bgcolor=ft.Colors.GREY_200,
             bar_height=6,
             border_radius=4,
-            expand=True,
-        )
-        self.progress_text = ft.Text("", size=12, color=ft.Colors.BLUE_GREY_700, font_family=self.font_family)
+            expand=True)
+        self.progress_text = ft.Text("", size=12, color=ft.Colors.BLUE_GREY_700)
         self.start_btn = ft.ElevatedButton(
             "开始压缩",
             icon=ft.Icons.COMPRESS,
             on_click=self.start_compress,
-            height=40,
-        )
+            height=40)
 
         # 底部状态栏
-        self.status_text = ft.Text("就绪", size=13, color=ft.Colors.BLUE_GREY_700, font_family=self.font_family)
+        self.status_text = ft.Text("就绪", size=13, color=ft.Colors.BLUE_GREY_700)
 
         page.add(
             ft.Column(
@@ -197,11 +181,10 @@ class PDFCompressorApp:
                     ft.Row(
                         [
                             ft.Icon(ft.Icons.COMPRESS, size=32, color=ft.Colors.BLUE),
-                            ft.Text("PDF压缩", size=28, weight=ft.FontWeight.BOLD, font_family=self.font_family),
+                            ft.Text("PDF压缩", size=28, weight=ft.FontWeight.BOLD),
                         ],
                         vertical_alignment=ft.CrossAxisAlignment.CENTER,
-                        spacing=10,
-                    ),
+                        spacing=10),
                     ft.Divider(thickness=1, opacity=0.3),
                     toolbar_card,
                     list_card,
@@ -209,8 +192,7 @@ class PDFCompressorApp:
                     ft.Row(
                         [self.progress, self.progress_text],
                         vertical_alignment=ft.CrossAxisAlignment.CENTER,
-                        spacing=10,
-                    ),
+                        spacing=10),
                     ft.Row([self.start_btn], alignment=ft.MainAxisAlignment.END),
                     # 底部状态栏
                     ft.Container(
@@ -218,12 +200,10 @@ class PDFCompressorApp:
                         padding=ft.padding.symmetric(vertical=8, horizontal=12),
                         bgcolor=ft.Colors.BLUE_GREY_50,
                         border_radius=8,
-                        border=ft.border.all(1, ft.Colors.GREY_300),
-                    ),
+                        border=ft.border.all(1, ft.Colors.GREY_300)),
                 ],
                 expand=True,
-                spacing=10,
-            )
+                spacing=10)
         )
         self._refresh_file_list()
 
@@ -236,20 +216,16 @@ class PDFCompressorApp:
                         title,
                         size=13,
                         weight=ft.FontWeight.BOLD,
-                        color=ft.Colors.BLUE_GREY_700,
-                        font_family=self.font_family,
-                    ),
+                        color=ft.Colors.BLUE_GREY_700),
                     content,
                 ],
                 spacing=8,
-                expand=bool(expand),
-            ),
+                expand=bool(expand)),
             padding=ft.padding.all(12),
             border_radius=10,
             bgcolor=ft.Colors.WHITE,
             border=ft.border.all(1, ft.Colors.GREY_200),
-            expand=expand,
-        )
+            expand=expand)
 
     def _build_level_setting(self):
         """压缩档位选择：无损 / 标准 / 极限"""
@@ -261,23 +237,18 @@ class PDFCompressorApp:
                     ft.Radio(value="standard", label="标准压缩"),
                     ft.Radio(value="extreme", label="极限压缩"),
                 ],
-                spacing=20,
-            ),
-        )
+                spacing=20))
         for radio in self.level_group.content.controls:
-            radio.label_style = ft.TextStyle(font_family=self.font_family, size=14)
+            radio.label_style = ft.TextStyle(size=14)
         return ft.Column(
             [
                 self.level_group,
                 ft.Text(
                     "无损档仅优化 PDF 内部数据；标准/极限档会将超大图片重编码为 JPEG，压缩率更高。",
                     size=12,
-                    color=ft.Colors.BLUE_GREY_500,
-                    font_family=self.font_family,
-                ),
+                    color=ft.Colors.BLUE_GREY_500),
             ],
-            spacing=6,
-        )
+            spacing=6)
 
     def _build_output_setting(self):
         """输出位置选择：原目录（加 _compressed 后缀）/ 指定目录"""
@@ -289,32 +260,26 @@ class PDFCompressorApp:
                     ft.Radio(value="same", label="保存到原目录（添加 _compressed 后缀）"),
                     ft.Radio(value="custom", label="保存到指定目录"),
                 ],
-                spacing=16,
-            ),
-        )
+                spacing=16))
         for radio in self.output_mode.content.controls:
-            radio.label_style = ft.TextStyle(font_family=self.font_family, size=14)
+            radio.label_style = ft.TextStyle(size=14)
         self.output_dir_text = ft.Text(
             "未选择目录",
             size=13,
             color=ft.Colors.BLUE_GREY_500,
-            font_family=self.font_family,
             expand=True,
             no_wrap=True,
-            overflow=ft.TextOverflow.ELLIPSIS,
-        )
+            overflow=ft.TextOverflow.ELLIPSIS)
         self.select_dir_btn = ft.ElevatedButton(
             "选择目录",
             icon=ft.Icons.FOLDER_OPEN,
             on_click=self.select_output_dir,
-            height=36,
-        )
+            height=36)
         self.output_dir_row = ft.Row(
             [self.output_dir_text, self.select_dir_btn],
             vertical_alignment=ft.CrossAxisAlignment.CENTER,
             spacing=8,
-            visible=False,
-        )
+            visible=False)
         return ft.Column([self.output_mode, self.output_dir_row], spacing=8)
 
     def _list_header_row(self):
@@ -322,9 +287,7 @@ class PDFCompressorApp:
         style = ft.TextStyle(
             size=12,
             weight=ft.FontWeight.BOLD,
-            color=ft.Colors.BLUE_GREY_600,
-            font_family=self.font_family,
-        )
+            color=ft.Colors.BLUE_GREY_600)
         return ft.Container(
             content=ft.Row(
                 [
@@ -336,10 +299,8 @@ class PDFCompressorApp:
                     ft.Container(ft.Text("状态", style=style), width=80, alignment=ft.alignment.center),
                     ft.Container(ft.Text("操作", style=style), width=34, alignment=ft.alignment.center),
                 ],
-                spacing=8,
-            ),
-            padding=ft.padding.symmetric(horizontal=10, vertical=4),
-        )
+                spacing=8),
+            padding=ft.padding.symmetric(horizontal=10, vertical=4))
 
     def _build_file_row(self, index, item):
         """构建单个文件行：序号徽章 + 文件名 + 压缩信息 + 删除按钮"""
@@ -348,38 +309,29 @@ class PDFCompressorApp:
                 str(index + 1),
                 size=12,
                 weight=ft.FontWeight.BOLD,
-                color=ft.Colors.WHITE,
-                font_family=self.font_family,
-            ),
+                color=ft.Colors.WHITE),
             width=24,
             height=24,
             border_radius=12,
             bgcolor=ft.Colors.BLUE,
-            alignment=ft.alignment.center,
-        )
+            alignment=ft.alignment.center)
         name_text = ft.Text(
             item['name'],
             size=13,
-            font_family=self.font_family,
             expand=True,
             no_wrap=True,
             overflow=ft.TextOverflow.ELLIPSIS,
-            tooltip=item['path'],
-        )
+            tooltip=item['path'])
         origin_text = ft.Text(
             self._format_size(item['size']),
             size=12,
-            color=ft.Colors.BLUE_GREY_700,
-            font_family=self.font_family,
-        )
-        result_text = ft.Text("-", size=12, color=ft.Colors.BLUE_GREY_700, font_family=self.font_family)
-        ratio_text = ft.Text("-", size=12, color=ft.Colors.BLUE_GREY_700, font_family=self.font_family)
+            color=ft.Colors.BLUE_GREY_700)
+        result_text = ft.Text("-", size=12, color=ft.Colors.BLUE_GREY_700)
+        ratio_text = ft.Text("-", size=12, color=ft.Colors.BLUE_GREY_700)
         status_text = ft.Text(
             "等待压缩",
             size=12,
-            color=ft.Colors.BLUE_GREY_600,
-            font_family=self.font_family,
-        )
+            color=ft.Colors.BLUE_GREY_600)
         del_btn = ft.IconButton(
             ft.Icons.DELETE_OUTLINE,
             icon_size=18,
@@ -388,8 +340,7 @@ class PDFCompressorApp:
             icon_color=ft.Colors.RED_400,
             tooltip="移除",
             disabled=self.processing,
-            on_click=lambda e, i=index: self.remove_file(i),
-        )
+            on_click=lambda e, i=index: self.remove_file(i))
         # 保存行内动态控件引用，供压缩过程中后台线程更新
         item.update({
             'origin_text': origin_text,
@@ -410,13 +361,11 @@ class PDFCompressorApp:
                     ft.Container(del_btn, width=34),
                 ],
                 vertical_alignment=ft.CrossAxisAlignment.CENTER,
-                spacing=8,
-            ),
+                spacing=8),
             padding=ft.padding.symmetric(horizontal=10, vertical=6),
             border_radius=8,
             bgcolor=ft.Colors.BLUE_GREY_50,
-            border=ft.border.all(1, ft.Colors.GREY_200),
-        )
+            border=ft.border.all(1, ft.Colors.GREY_200))
 
     @staticmethod
     def _format_size(size):
@@ -446,8 +395,7 @@ class PDFCompressorApp:
             dialog_title="选择PDF文件",
             allow_multiple=True,
             file_type=ft.FilePickerFileType.CUSTOM,
-            allowed_extensions=["pdf"],
-        )
+            allowed_extensions=["pdf"])
 
     def on_files_picked(self, e):
         if not e.files:
@@ -493,13 +441,12 @@ class PDFCompressorApp:
         if self.processing or not self.files:
             return
         self.page.dialog = ft.AlertDialog(
-            title=ft.Text("确认", font_family=self.font_family),
-            content=ft.Text("确定要清空文件列表吗？", font_family=self.font_family),
+            title=ft.Text("确认"),
+            content=ft.Text("确定要清空文件列表吗？"),
             actions=[
                 ft.TextButton("取消", on_click=lambda e: self.close_dialog()),
                 ft.TextButton("确定", on_click=lambda e: self.do_clear()),
-            ],
-        )
+            ])
         self.page.dialog.open = True
         self.page.update()
 
@@ -577,8 +524,7 @@ class PDFCompressorApp:
         threading.Thread(
             target=self._do_compress,
             args=(level, out_dir),
-            daemon=True,
-        ).start()
+            daemon=True).start()
 
     def _do_compress(self, level, out_dir):
         """执行实际的压缩操作（后台线程）"""
@@ -601,8 +547,7 @@ class PDFCompressorApp:
                         result=self._format_size(new_size),
                         ratio=f"{ratio:.1f}%",
                         status="完成",
-                        color=ft.Colors.GREEN,
-                    )
+                        color=ft.Colors.GREEN)
                     success += 1
                 except Exception as err:
                     print(f"压缩失败 {src}: {err}")
@@ -613,8 +558,7 @@ class PDFCompressorApp:
                 self.show_status(f"压缩完成：成功 {success}/{total} 个文件")
                 self.show_info(
                     "成功",
-                    f"PDF压缩完成！\n成功 {success}/{total} 个文件\n压缩档位：{self.LEVEL_LABELS[level]}",
-                )
+                    f"PDF压缩完成！\n成功 {success}/{total} 个文件\n压缩档位：{self.LEVEL_LABELS[level]}")
             else:
                 self.show_status("压缩失败：所有文件均处理失败", success=False)
         except Exception as err:
@@ -641,8 +585,7 @@ class PDFCompressorApp:
                 compress_streams=True,
                 recompress_flate=True,
                 stream_decode_level=pikepdf.StreamDecodeLevel.generalized,
-                object_stream_mode=pikepdf.ObjectStreamMode.generate,
-            )
+                object_stream_mode=pikepdf.ObjectStreamMode.generate)
         except Exception:
             if os.path.exists(tmp_path):
                 try:
@@ -719,19 +662,17 @@ class PDFCompressorApp:
         """显示状态消息（底部状态栏 + SnackBar）"""
         self.status_text.value = message
         self.page.snack_bar = ft.SnackBar(
-            ft.Text(message, font_family=self.font_family),
+            ft.Text(message),
             bgcolor=ft.Colors.GREEN if success else ft.Colors.RED,
-            open=True,
-        )
+            open=True)
         self.page.update()
 
     def show_info(self, title: str, message: str):
         """显示信息对话框"""
         self.page.dialog = ft.AlertDialog(
-            title=ft.Text(title, font_family=self.font_family),
-            content=ft.Text(message, font_family=self.font_family),
-            actions=[ft.TextButton("关闭", on_click=lambda e: self.close_dialog())],
-        )
+            title=ft.Text(title),
+            content=ft.Text(message),
+            actions=[ft.TextButton("关闭", on_click=lambda e: self.close_dialog())])
         self.page.dialog.open = True
         self.page.update()
 

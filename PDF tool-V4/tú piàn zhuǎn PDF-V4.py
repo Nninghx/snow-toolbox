@@ -1,4 +1,4 @@
-﻿# 禁止生成 .pyc 文件
+# 禁止生成 .pyc 文件
 import sys
 sys.dont_write_bytecode = True
 
@@ -53,7 +53,8 @@ def run_startup_preflight():
             raise RuntimeError("公共基类未成功加载字体")
 
         font_family = current_font[0]
-        return True, font_family
+        icon_path = getattr(base, 'icon_path', None)
+        return font_family, icon_path
     except Exception as exc:
         if root.winfo_exists():
             root.destroy()
@@ -63,11 +64,7 @@ def run_startup_preflight():
             root.destroy()
 
 
-STARTUP_OK, APP_FONT_FAMILY = run_startup_preflight()
-if not STARTUP_OK:
-    raise RuntimeError("启动前置检查失败：项目自带字体无法使用")
-
-
+APP_FONT_FAMILY, APP_ICON_PATH = run_startup_preflight()
 class ImageToPDFApp:
     def __init__(self):
         self.page = None
@@ -85,12 +82,11 @@ class ImageToPDFApp:
         page.window.center()
         page.padding = 16
         page.theme_mode = ft.ThemeMode.LIGHT
-
-        # 设置窗口图标
-        icon_path = get_project_root() / 'Image' / 'icon.ico'
-        if icon_path.exists():
-            page.window.icon = str(icon_path)
-
+        # 全局主题：统一字体族，避免逐控件重复指定 font_family
+        page.theme = ft.Theme(font_family=self.font_family)
+        # 窗口图标由基类暴露的 APP_ICON_PATH 提供，不再本地解析
+        if APP_ICON_PATH:
+            page.window.icon = APP_ICON_PATH
         # 文件选择 / 保存对话框
         self.file_picker = ft.FilePicker(on_result=self.on_files_picked)
         self.save_picker = ft.FilePicker(on_result=self.on_save_picked)
@@ -101,14 +97,12 @@ class ImageToPDFApp:
             "添加图片",
             icon=ft.Icons.ADD_CIRCLE_OUTLINE,
             on_click=self.add_images,
-            height=36,
-        )
+            height=36)
         self.clear_btn = ft.TextButton(
             "清空列表",
             icon=ft.Icons.DELETE_SWEEP,
-            on_click=self.confirm_clear,
-        )
-        self.stats_text = ft.Text(size=13, color=ft.Colors.BLUE_GREY_700, font_family=self.font_family)
+            on_click=self.confirm_clear)
+        self.stats_text = ft.Text(size=13, color=ft.Colors.BLUE_GREY_700)
         toolbar_card = self._make_card(
             "文件操作",
             ft.Row(
@@ -119,9 +113,7 @@ class ImageToPDFApp:
                     self.stats_text,
                 ],
                 vertical_alignment=ft.CrossAxisAlignment.CENTER,
-                spacing=8,
-            ),
-        )
+                spacing=8))
 
         # 图片列表卡片（可扩展滚动，顺序即 PDF 页面顺序）
         self.image_rows = ft.Column(spacing=6, scroll=ft.ScrollMode.AUTO, expand=True)
@@ -129,18 +121,14 @@ class ImageToPDFApp:
             "暂无图片，点击「添加图片」选择要转换的图片",
             size=13,
             color=ft.Colors.BLUE_GREY_500,
-            font_family=self.font_family,
-            text_align=ft.TextAlign.CENTER,
-        )
+            text_align=ft.TextAlign.CENTER)
         list_card = self._make_card(
             "图片列表（可通过箭头按钮调整页面顺序）",
             ft.Column(
                 [self._list_header_row(), self.image_rows, self.empty_hint],
                 spacing=8,
-                expand=True,
-            ),
-            expand=True,
-        )
+                expand=True),
+            expand=True)
 
         # 进度条与转换按钮
         self.progress = ft.ProgressBar(
@@ -149,18 +137,16 @@ class ImageToPDFApp:
             bgcolor=ft.Colors.GREY_200,
             bar_height=6,
             border_radius=4,
-            expand=True,
-        )
-        self.progress_text = ft.Text("", size=12, color=ft.Colors.BLUE_GREY_700, font_family=self.font_family)
+            expand=True)
+        self.progress_text = ft.Text("", size=12, color=ft.Colors.BLUE_GREY_700)
         self.convert_btn = ft.ElevatedButton(
             "转换为PDF",
             icon=ft.Icons.PICTURE_AS_PDF,
             on_click=self.convert_to_pdf,
-            height=40,
-        )
+            height=40)
 
         # 底部状态栏
-        self.status_text = ft.Text("就绪", size=13, color=ft.Colors.BLUE_GREY_700, font_family=self.font_family)
+        self.status_text = ft.Text("就绪", size=13, color=ft.Colors.BLUE_GREY_700)
 
         page.add(
             ft.Column(
@@ -169,19 +155,17 @@ class ImageToPDFApp:
                     ft.Row(
                         [
                             ft.Icon(ft.Icons.PICTURE_AS_PDF, size=32, color=ft.Colors.BLUE),
-                            ft.Text("图片转PDF", size=28, weight=ft.FontWeight.BOLD, font_family=self.font_family),
+                            ft.Text("图片转PDF", size=28, weight=ft.FontWeight.BOLD),
                         ],
                         vertical_alignment=ft.CrossAxisAlignment.CENTER,
-                        spacing=10,
-                    ),
+                        spacing=10),
                     ft.Divider(thickness=1, opacity=0.3),
                     toolbar_card,
                     list_card,
                     ft.Row(
                         [self.progress, self.progress_text],
                         vertical_alignment=ft.CrossAxisAlignment.CENTER,
-                        spacing=10,
-                    ),
+                        spacing=10),
                     ft.Row([self.convert_btn], alignment=ft.MainAxisAlignment.END),
                     # 底部状态栏
                     ft.Container(
@@ -189,12 +173,10 @@ class ImageToPDFApp:
                         padding=ft.padding.symmetric(vertical=8, horizontal=12),
                         bgcolor=ft.Colors.BLUE_GREY_50,
                         border_radius=8,
-                        border=ft.border.all(1, ft.Colors.GREY_300),
-                    ),
+                        border=ft.border.all(1, ft.Colors.GREY_300)),
                 ],
                 expand=True,
-                spacing=10,
-            )
+                spacing=10)
         )
         self._refresh_image_list()
 
@@ -207,29 +189,23 @@ class ImageToPDFApp:
                         title,
                         size=13,
                         weight=ft.FontWeight.BOLD,
-                        color=ft.Colors.BLUE_GREY_700,
-                        font_family=self.font_family,
-                    ),
+                        color=ft.Colors.BLUE_GREY_700),
                     content,
                 ],
                 spacing=8,
-                expand=bool(expand),
-            ),
+                expand=bool(expand)),
             padding=ft.padding.all(12),
             border_radius=10,
             bgcolor=ft.Colors.WHITE,
             border=ft.border.all(1, ft.Colors.GREY_200),
-            expand=expand,
-        )
+            expand=expand)
 
     def _list_header_row(self):
         """列表表头：序号 / 文件名 / 尺寸 / 操作"""
         style = ft.TextStyle(
             size=12,
             weight=ft.FontWeight.BOLD,
-            color=ft.Colors.BLUE_GREY_600,
-            font_family=self.font_family,
-        )
+            color=ft.Colors.BLUE_GREY_600)
         return ft.Container(
             content=ft.Row(
                 [
@@ -238,10 +214,8 @@ class ImageToPDFApp:
                     ft.Container(ft.Text("尺寸", style=style), width=110, alignment=ft.alignment.center),
                     ft.Container(ft.Text("操作", style=style), width=110, alignment=ft.alignment.center),
                 ],
-                spacing=8,
-            ),
-            padding=ft.padding.symmetric(horizontal=10, vertical=4),
-        )
+                spacing=8),
+            padding=ft.padding.symmetric(horizontal=10, vertical=4))
 
     def _build_image_row(self, index, item):
         """构建单个图片行：序号徽章 + 文件名 + 尺寸 + 上移/下移/删除按钮"""
@@ -250,30 +224,23 @@ class ImageToPDFApp:
                 str(index + 1),
                 size=12,
                 weight=ft.FontWeight.BOLD,
-                color=ft.Colors.WHITE,
-                font_family=self.font_family,
-            ),
+                color=ft.Colors.WHITE),
             width=24,
             height=24,
             border_radius=12,
             bgcolor=ft.Colors.BLUE,
-            alignment=ft.alignment.center,
-        )
+            alignment=ft.alignment.center)
         name_text = ft.Text(
             item['name'],
             size=13,
-            font_family=self.font_family,
             expand=True,
             no_wrap=True,
             overflow=ft.TextOverflow.ELLIPSIS,
-            tooltip=item['path'],
-        )
+            tooltip=item['path'])
         size_text = ft.Text(
             item['size_text'],
             size=12,
-            color=ft.Colors.BLUE_GREY_600,
-            font_family=self.font_family,
-        )
+            color=ft.Colors.BLUE_GREY_600)
         up_btn = ft.IconButton(
             ft.Icons.ARROW_UPWARD,
             icon_size=18,
@@ -281,8 +248,7 @@ class ImageToPDFApp:
             height=30,
             tooltip="上移",
             disabled=self.processing or index == 0,
-            on_click=lambda e, i=index: self.move_image(i, -1),
-        )
+            on_click=lambda e, i=index: self.move_image(i, -1))
         down_btn = ft.IconButton(
             ft.Icons.ARROW_DOWNWARD,
             icon_size=18,
@@ -290,8 +256,7 @@ class ImageToPDFApp:
             height=30,
             tooltip="下移",
             disabled=self.processing or index == len(self.images) - 1,
-            on_click=lambda e, i=index: self.move_image(i, 1),
-        )
+            on_click=lambda e, i=index: self.move_image(i, 1))
         del_btn = ft.IconButton(
             ft.Icons.DELETE_OUTLINE,
             icon_size=18,
@@ -300,8 +265,7 @@ class ImageToPDFApp:
             icon_color=ft.Colors.RED_400,
             tooltip="移除",
             disabled=self.processing,
-            on_click=lambda e, i=index: self.remove_image(i),
-        )
+            on_click=lambda e, i=index: self.remove_image(i))
         return ft.Container(
             content=ft.Row(
                 [
@@ -310,17 +274,14 @@ class ImageToPDFApp:
                     ft.Container(size_text, width=110, alignment=ft.alignment.center),
                     ft.Container(
                         ft.Row([up_btn, down_btn, del_btn], spacing=2, alignment=ft.MainAxisAlignment.CENTER),
-                        width=110,
-                    ),
+                        width=110),
                 ],
                 vertical_alignment=ft.CrossAxisAlignment.CENTER,
-                spacing=8,
-            ),
+                spacing=8),
             padding=ft.padding.symmetric(horizontal=10, vertical=6),
             border_radius=8,
             bgcolor=ft.Colors.BLUE_GREY_50,
-            border=ft.border.all(1, ft.Colors.GREY_200),
-        )
+            border=ft.border.all(1, ft.Colors.GREY_200))
 
     def _refresh_image_list(self):
         """重建图片列表与统计信息"""
@@ -336,8 +297,7 @@ class ImageToPDFApp:
             dialog_title="选择图片文件",
             allow_multiple=True,
             file_type=ft.FilePickerFileType.CUSTOM,
-            allowed_extensions=["png", "jpg", "jpeg", "bmp", "tiff"],
-        )
+            allowed_extensions=["png", "jpg", "jpeg", "bmp", "tiff"])
 
     def on_files_picked(self, e):
         if not e.files:
@@ -397,13 +357,12 @@ class ImageToPDFApp:
         if self.processing or not self.images:
             return
         self.page.dialog = ft.AlertDialog(
-            title=ft.Text("确认", font_family=self.font_family),
-            content=ft.Text("确定要清空图片列表吗？", font_family=self.font_family),
+            title=ft.Text("确认"),
+            content=ft.Text("确定要清空图片列表吗？"),
             actions=[
                 ft.TextButton("取消", on_click=lambda e: self.close_dialog()),
                 ft.TextButton("确定", on_click=lambda e: self.do_clear()),
-            ],
-        )
+            ])
         self.page.dialog.open = True
         self.page.update()
 
@@ -423,8 +382,7 @@ class ImageToPDFApp:
         self.save_picker.save_file(
             dialog_title="保存PDF文件",
             file_name="图片合集.pdf",
-            allowed_extensions=["pdf"],
-        )
+            allowed_extensions=["pdf"])
 
     def on_save_picked(self, e):
         if not e.path:
@@ -446,9 +404,8 @@ class ImageToPDFApp:
 
         threading.Thread(
             target=self._do_convert,
-            args=(output_file,),
-            daemon=True,
-        ).start()
+            args=(output_file),
+            daemon=True).start()
 
     def _do_convert(self, output_file):
         """后台线程：按顺序将图片插入PDF（PDF页面顺序必须串行插入）"""
@@ -473,8 +430,7 @@ class ImageToPDFApp:
                     # 用字节流插入图片，跳过磁盘重复读取开销
                     pdf_page.insert_image(
                         fitz.Rect(0, 0, width, height),
-                        stream=img_data,
-                    )
+                        stream=img_data)
                 except Exception as err:
                     failed.append(f"{item['name']}（{err}）")
                 self._update_progress(i + 1, total)
@@ -497,8 +453,7 @@ class ImageToPDFApp:
             self.show_status("PDF转换完成")
             self.show_info(
                 "成功",
-                f"已成功将 {success_count} 张图片转换为PDF\n保存位置: {output_file}{detail}",
-            )
+                f"已成功将 {success_count} 张图片转换为PDF\n保存位置: {output_file}{detail}")
             self._open_output_folder(os.path.dirname(output_file))
         except Exception as err:
             self.show_status(f"转换失败: {err}", success=False)
@@ -540,19 +495,17 @@ class ImageToPDFApp:
         """显示状态消息（底部状态栏 + SnackBar）"""
         self.status_text.value = message
         self.page.snack_bar = ft.SnackBar(
-            ft.Text(message, font_family=self.font_family),
+            ft.Text(message),
             bgcolor=ft.Colors.GREEN if success else ft.Colors.RED,
-            open=True,
-        )
+            open=True)
         self.page.update()
 
     def show_info(self, title: str, message: str):
         """显示信息对话框"""
         self.page.dialog = ft.AlertDialog(
-            title=ft.Text(title, font_family=self.font_family),
-            content=ft.Text(message, font_family=self.font_family),
-            actions=[ft.TextButton("关闭", on_click=lambda e: self.close_dialog())],
-        )
+            title=ft.Text(title),
+            content=ft.Text(message),
+            actions=[ft.TextButton("关闭", on_click=lambda e: self.close_dialog())])
         self.page.dialog.open = True
         self.page.update()
 

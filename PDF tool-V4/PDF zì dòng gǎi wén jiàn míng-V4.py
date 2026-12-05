@@ -1,4 +1,4 @@
-﻿# -*- coding: utf-8 -*-
+# -*- coding: utf-8 -*-
 # 禁止生成 .pyc 文件
 # PDF自动改文件名：通过 OCR 识别版权页（CIP 数据）自动提取书名、作者等信息并按模板改名
 import sys
@@ -59,7 +59,8 @@ def run_startup_preflight():
             raise RuntimeError("公共基类未成功加载字体")
 
         font_family = current_font[0]
-        return True, font_family
+        icon_path = getattr(base, 'icon_path', None)
+        return font_family, icon_path
     except Exception as exc:
         if root.winfo_exists():
             root.destroy()
@@ -100,8 +101,7 @@ def check_tesseract():
     try:
         out = subprocess.check_output(
             [tesseract_path, '--list-langs'],
-            text=True, errors='ignore', timeout=10,
-        )
+            text=True, errors='ignore', timeout=10)
         langs = [ln.strip() for ln in out.splitlines()
                  if ln.strip() and not ln.strip().startswith('List')]
     except Exception:
@@ -117,11 +117,7 @@ def check_tesseract():
     return True, tesseract_path, f"Tesseract 已就绪（语言包：{', '.join(sorted(zh_packs))}）", langs
 
 
-STARTUP_OK, APP_FONT_FAMILY = run_startup_preflight()
-if not STARTUP_OK:
-    raise RuntimeError("启动前置检查失败：项目自带字体无法使用")
-
-
+APP_FONT_FAMILY, APP_ICON_PATH = run_startup_preflight()
 # OCR 语言映射
 OCR_LANGUAGES = {
     '中文简体 + 英文': 'chi_sim+eng',
@@ -269,8 +265,7 @@ def split_head_tail(s):
     m = re.search(
         r'(?P<sep>主编|编著|编译|译者|著|编|译|撰)'
         r'\s*[。.．]?\s*[—\-－一]\s*(?P<tail>[^—\-－一]+)$',
-        s,
-    )
+        s)
     if m:
         head = s[:m.start() + len(m.group('sep'))].strip()
         tail = m.group('tail').strip().strip(' .')
@@ -612,12 +607,11 @@ class PDFAutorenameApp:
         page.window.center()
         page.padding = 16
         page.theme_mode = ft.ThemeMode.LIGHT
-
-        # 设置窗口图标
-        icon_path = get_project_root() / 'Image' / 'icon.ico'
-        if icon_path.exists():
-            page.window.icon = str(icon_path)
-
+        # 全局主题：统一字体族，避免逐控件重复指定 font_family
+        page.theme = ft.Theme(font_family=self.font_family)
+        # 窗口图标由基类暴露的 APP_ICON_PATH 提供，不再本地解析
+        if APP_ICON_PATH:
+            page.window.icon = APP_ICON_PATH
         # Tesseract 可用性（引擎、路径、提示、已装语言包）
         (self.tesseract_ok, self.tesseract_cmd,
          self.tesseract_info, self.tesseract_langs) = check_tesseract()
@@ -630,12 +624,9 @@ class PDFAutorenameApp:
         # 输入区卡片
         self.file_text = ft.Text(
             "未选择文件",
-            size=13, color=ft.Colors.BLUE_GREY_500, font_family=self.font_family,
-            expand=True, no_wrap=True, overflow=ft.TextOverflow.ELLIPSIS,
-        )
+            size=13, color=ft.Colors.BLUE_GREY_500, expand=True, no_wrap=True, overflow=ft.TextOverflow.ELLIPSIS)
         self.file_count_text = ft.Text(
-            "", size=12, color=ft.Colors.BLUE_GREY_600, font_family=self.font_family,
-        )
+            "", size=12, color=ft.Colors.BLUE_GREY_600)
 
         input_card = self._make_card(
             "PDF 来源",
@@ -651,36 +642,26 @@ class PDFAutorenameApp:
                                     dialog_title="选择PDF文件",
                                     allow_multiple=True,
                                     file_type=ft.FilePickerFileType.CUSTOM,
-                                    allowed_extensions=["pdf"],
-                                ),
-                            ),
+                                    allowed_extensions=["pdf"])),
                             ft.ElevatedButton(
                                 "选择文件夹", icon=ft.Icons.FOLDER,
                                 on_click=lambda e: self.folder_picker.get_directory_path(
-                                    dialog_title="选择PDF文件夹",
-                                ),
-                            ),
+                                    dialog_title="选择PDF文件夹")),
                         ],
                         vertical_alignment=ft.CrossAxisAlignment.CENTER,
-                        spacing=8,
-                    ),
+                        spacing=8),
                     ft.Row(
                         [self.file_count_text],
-                        alignment=ft.MainAxisAlignment.START,
-                    ),
+                        alignment=ft.MainAxisAlignment.START),
                     ft.Row(
                         [
                             ft.OutlinedButton(
                                 "清空列表", icon=ft.Icons.CLEAR_ALL,
-                                on_click=self.on_clear_list,
-                            ),
+                                on_click=self.on_clear_list),
                         ],
-                        alignment=ft.MainAxisAlignment.START,
-                    ),
+                        alignment=ft.MainAxisAlignment.START),
                 ],
-                spacing=6,
-            ),
-        )
+                spacing=6))
 
         # OCR / 模板 设置卡片
         self.lang_dropdown = ft.Dropdown(
@@ -689,29 +670,21 @@ class PDFAutorenameApp:
             options=[ft.dropdown.Option(k) for k in OCR_LANGUAGES.keys()],
             width=240, border_radius=8,
             text_size=14,
-            text_style=ft.TextStyle(font_family=self.font_family),
-            content_padding=ft.padding.symmetric(vertical=4, horizontal=10),
-        )
+            content_padding=ft.padding.symmetric(vertical=4, horizontal=10))
         self.dpi_field = ft.TextField(
             label="DPI", value="200", width=110, border_radius=8,
             content_padding=ft.padding.all(10), text_size=14,
-            keyboard_type=ft.KeyboardType.NUMBER,
-            text_style=ft.TextStyle(font_family=self.font_family),
-        )
+            keyboard_type=ft.KeyboardType.NUMBER)
         self.pages_field = ft.TextField(
             label="扫描前 N 页", value="5", width=130, border_radius=8,
             content_padding=ft.padding.all(10), text_size=14,
-            keyboard_type=ft.KeyboardType.NUMBER,
-            text_style=ft.TextStyle(font_family=self.font_family),
-        )
+            keyboard_type=ft.KeyboardType.NUMBER)
         self.template_field = ft.TextField(
             label="文件名模板",
             value=DEFAULT_TEMPLATE,
             hint_text="可用变量: {title} {subtitle} {author} {translator} {publisher} {place} {date} {isbn}（{title} 含副题名；值均为 CIP 原样）",
             border_radius=8, content_padding=ft.padding.all(10),
-            text_size=14, expand=True,
-            text_style=ft.TextStyle(font_family=self.font_family),
-        )
+            text_size=14, expand=True)
 
         zh_installed = any(l.startswith('chi_') for l in self.tesseract_langs)
         if not self.tesseract_ok:
@@ -720,35 +693,27 @@ class PDFAutorenameApp:
                     ft.Icon(ft.Icons.ERROR_OUTLINE, size=16, color=ft.Colors.RED),
                     ft.Text(
                         "Tesseract 未安装（仅能处理含文字层的 PDF）",
-                        size=12, color=ft.Colors.RED, font_family=self.font_family,
-                        tooltip=self.tesseract_info,
-                    ),
+                        size=12, color=ft.Colors.RED, tooltip=self.tesseract_info),
                 ],
-                spacing=4,
-            )
+                spacing=4)
         elif not zh_installed:
             engine_status_row = ft.Row(
                 [
                     ft.Icon(ft.Icons.WARNING_AMBER, size=16, color=ft.Colors.ORANGE),
                     ft.Text(
                         "Tesseract 缺中文语言包（扫描中文书将识别为空）",
-                        size=12, color=ft.Colors.ORANGE, font_family=self.font_family,
-                        tooltip=self.tesseract_info,
-                    ),
+                        size=12, color=ft.Colors.ORANGE, tooltip=self.tesseract_info),
                 ],
-                spacing=4,
-            )
+                spacing=4)
         else:
             engine_status_row = ft.Row(
                 [
                     ft.Icon(ft.Icons.CHECK_CIRCLE, size=16, color=ft.Colors.GREEN),
                     ft.Text(
                         self.tesseract_info or "Tesseract 已就绪",
-                        size=12, color=ft.Colors.GREEN, font_family=self.font_family,
-                    ),
+                        size=12, color=ft.Colors.GREEN),
                 ],
-                spacing=4,
-            )
+                spacing=4)
 
         settings_card = self._make_card(
             "识别与模板",
@@ -758,26 +723,20 @@ class PDFAutorenameApp:
                     ft.Row(
                         [self.lang_dropdown, self.dpi_field, self.pages_field],
                         vertical_alignment=ft.CrossAxisAlignment.CENTER,
-                        spacing=10,
-                    ),
+                        spacing=10),
                     self.template_field,
                     ft.Text(
                         "默认模板 {title}-{author}。例如：祭语风中:英文-次仁罗布著"
                         "（书名内冒号在存盘时自动去除）",
-                        size=12, color=ft.Colors.BLUE_GREY_500, font_family=self.font_family,
-                    ),
+                        size=12, color=ft.Colors.BLUE_GREY_500),
                 ],
-                spacing=8,
-            ),
-        )
+                spacing=8))
 
         # 预览列表卡片（动态填充）
         self.preview_column = ft.Column(spacing=8, scroll=ft.ScrollMode.AUTO)
         self.preview_empty_text = ft.Text(
             "尚未选择 PDF 文件。请添加文件后点击「开始识别」以提取书名等元数据。",
-            size=13, color=ft.Colors.BLUE_GREY_500, font_family=self.font_family,
-            text_align=ft.TextAlign.CENTER,
-        )
+            size=13, color=ft.Colors.BLUE_GREY_500, text_align=ft.TextAlign.CENTER)
         preview_card = self._make_card(
             "预览",
             ft.Column(
@@ -787,57 +746,43 @@ class PDFAutorenameApp:
                             ft.Text(
                                 "请在「文件名」列编辑最终名称，未勾选的行不会改名。",
                                 size=12, color=ft.Colors.BLUE_GREY_500,
-                                font_family=self.font_family, expand=True,
-                            ),
+                                expand=True),
                             ft.TextButton(
                                 "全选", icon=ft.Icons.CHECK_BOX,
-                                on_click=lambda e: self.toggle_all_rows(True),
-                            ),
+                                on_click=lambda e: self.toggle_all_rows(True)),
                             ft.TextButton(
                                 "全不选", icon=ft.Icons.CHECK_BOX_OUTLINE_BLANK,
-                                on_click=lambda e: self.toggle_all_rows(False),
-                            ),
+                                on_click=lambda e: self.toggle_all_rows(False)),
                         ],
-                        spacing=6,
-                    ),
+                        spacing=6),
                     ft.Container(
                         content=ft.Column(
                             [self.preview_empty_text, self.preview_column],
-                            spacing=8,
-                        ),
-                        height=260,
-                    ),
+                            spacing=8),
+                        height=260),
                 ],
-                spacing=6,
-            ),
-        )
+                spacing=6))
 
         # 进度条
         self.progress = ft.ProgressBar(
             visible=False, color=ft.Colors.BLUE,
-            bgcolor=ft.Colors.GREY_200, bar_height=6, border_radius=4, expand=True,
-        )
+            bgcolor=ft.Colors.GREY_200, bar_height=6, border_radius=4, expand=True)
         self.progress_text = ft.Text(
-            "", size=12, color=ft.Colors.BLUE_GREY_700, font_family=self.font_family,
-        )
+            "", size=12, color=ft.Colors.BLUE_GREY_700)
 
         # 操作按钮
         self.extract_btn = ft.ElevatedButton(
             "开始识别", icon=ft.Icons.SEARCH,
-            on_click=self.on_extract_click, height=40,
-        )
+            on_click=self.on_extract_click, height=40)
         self.rename_btn = ft.ElevatedButton(
             "应用改名", icon=ft.Icons.DRIVE_FILE_RENAME_OUTLINE,
-            on_click=self.on_rename_click, height=40, disabled=True,
-        )
+            on_click=self.on_rename_click, height=40, disabled=True)
 
         # 状态栏
         self.status_text = ft.Text(
-            "就绪", size=13, color=ft.Colors.BLUE_GREY_700, font_family=self.font_family,
-        )
+            "就绪", size=13, color=ft.Colors.BLUE_GREY_700)
         self.stats_text = ft.Text(
-            size=13, color=ft.Colors.BLUE_GREY_700, font_family=self.font_family,
-        )
+            size=13, color=ft.Colors.BLUE_GREY_700)
 
         page.add(
             ft.Column(
@@ -846,39 +791,30 @@ class PDFAutorenameApp:
                         [
                             ft.Icon(ft.Icons.AUTO_AWESOME, size=32, color=ft.Colors.BLUE),
                             ft.Text(
-                                "PDF自动改文件名", size=28, weight=ft.FontWeight.BOLD,
-                                font_family=self.font_family,
-                            ),
+                                "PDF自动改文件名", size=28, weight=ft.FontWeight.BOLD),
                         ],
-                        vertical_alignment=ft.CrossAxisAlignment.CENTER, spacing=10,
-                    ),
+                        vertical_alignment=ft.CrossAxisAlignment.CENTER, spacing=10),
                     ft.Divider(thickness=1, opacity=0.3),
                     input_card,
                     settings_card,
                     preview_card,
                     ft.Row(
                         [self.progress, self.progress_text],
-                        vertical_alignment=ft.CrossAxisAlignment.CENTER, spacing=10,
-                    ),
+                        vertical_alignment=ft.CrossAxisAlignment.CENTER, spacing=10),
                     ft.Row(
                         [self.extract_btn, self.rename_btn],
-                        alignment=ft.MainAxisAlignment.END, spacing=10,
-                    ),
+                        alignment=ft.MainAxisAlignment.END, spacing=10),
                     ft.Container(
                         content=ft.Row(
                             [self.status_text, self.stats_text],
                             alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
-                            vertical_alignment=ft.CrossAxisAlignment.CENTER,
-                        ),
+                            vertical_alignment=ft.CrossAxisAlignment.CENTER),
                         padding=ft.padding.symmetric(vertical=8, horizontal=12),
                         bgcolor=ft.Colors.BLUE_GREY_50,
                         border_radius=8,
-                        border=ft.border.all(1, ft.Colors.GREY_300),
-                    ),
+                        border=ft.border.all(1, ft.Colors.GREY_300)),
                 ],
-                expand=True, spacing=10, scroll=ft.ScrollMode.AUTO,
-            ),
-        )
+                expand=True, spacing=10, scroll=ft.ScrollMode.AUTO))
 
     def _make_card(self, title, content):
         """白色圆角卡片"""
@@ -887,17 +823,14 @@ class PDFAutorenameApp:
                 [
                     ft.Text(
                         title, size=13, weight=ft.FontWeight.BOLD,
-                        color=ft.Colors.BLUE_GREY_700, font_family=self.font_family,
-                    ),
+                        color=ft.Colors.BLUE_GREY_700),
                     content,
                 ],
-                spacing=8,
-            ),
+                spacing=8),
             padding=ft.padding.all(12),
             border_radius=10,
             bgcolor=ft.Colors.WHITE,
-            border=ft.border.all(1, ft.Colors.GREY_200),
-        )
+            border=ft.border.all(1, ft.Colors.GREY_200))
 
     # ---------------------- 事件回调 ----------------------
     def on_files_picked(self, e):
@@ -949,14 +882,10 @@ class PDFAutorenameApp:
                 'new_name_text': ft.TextField(
                     value=os.path.splitext(os.path.basename(p))[0],
                     border_radius=6, content_padding=ft.padding.all(8),
-                    text_size=13, expand=True,
-                    text_style=ft.TextStyle(font_family=self.font_family),
-                ),
+                    text_size=13, expand=True),
                 'checkbox': ft.Checkbox(value=True),
                 'summary_text': ft.Text(
-                    "未识别", size=12, color=ft.Colors.BLUE_GREY_500,
-                    font_family=self.font_family,
-                ),
+                    "未识别", size=12, color=ft.Colors.BLUE_GREY_500),
             })
             added += 1
         self.refresh_input_summary()
@@ -1010,15 +939,13 @@ class PDFAutorenameApp:
                 icon=ft.Icons.EXPAND_MORE,
                 tooltip="查看识别详情",
                 on_click=lambda e, i=idx: self.toggle_detail(i),
-                icon_size=18,
-            )
+                icon_size=18)
             row['expand_btn'] = expand_btn
 
             detail_text = ft.Text(
                 self._format_detail(row['info']),
                 size=12, color=ft.Colors.BLUE_GREY_700,
-                font_family=self.font_family, visible=False,
-            )
+                visible=False)
             row['detail_text'] = detail_text
 
             header = ft.Row(
@@ -1030,29 +957,24 @@ class PDFAutorenameApp:
                             ft.Text(
                                 os.path.basename(row['path']),
                                 size=13, weight=ft.FontWeight.W_500,
-                                font_family=self.font_family, no_wrap=True,
-                                overflow=ft.TextOverflow.ELLIPSIS, expand=True,
-                            ),
+                                no_wrap=True,
+                                overflow=ft.TextOverflow.ELLIPSIS, expand=True),
                             row['summary_text'],
                         ],
-                        spacing=2, expand=True,
-                    ),
+                        spacing=2, expand=True),
                     row['new_name_text'],
                     expand_btn,
                 ],
-                vertical_alignment=ft.CrossAxisAlignment.CENTER, spacing=8,
-            )
+                vertical_alignment=ft.CrossAxisAlignment.CENTER, spacing=8)
 
             container = ft.Container(
                 content=ft.Column(
                     [header, detail_text],
-                    spacing=4,
-                ),
+                    spacing=4),
                 padding=ft.padding.all(8),
                 border_radius=8,
                 bgcolor=ft.Colors.BLUE_GREY_50,
-                border=ft.border.all(1, ft.Colors.GREY_200),
-            )
+                border=ft.border.all(1, ft.Colors.GREY_200))
             self.preview_column.controls.append(container)
 
     def _format_detail(self, info):
@@ -1134,8 +1056,7 @@ class PDFAutorenameApp:
         threading.Thread(
             target=self._do_extract,
             args=(lang_code, dpi, page_count),
-            daemon=True,
-        ).start()
+            daemon=True).start()
 
     def _do_extract(self, lang_code, dpi, page_count):
         """后台线程：逐个提取元数据并刷新界面"""
@@ -1150,8 +1071,7 @@ class PDFAutorenameApp:
                     row['path'], lang_code=lang_code,
                     dpi=dpi,
                     tesseract_cmd=tesseract_cmd,
-                    max_pages=page_count,
-                )
+                    max_pages=page_count)
             except Exception as exc:
                 info = {
                     'title': '', 'subtitle': '', 'author': '', 'translator': '',
@@ -1194,8 +1114,7 @@ class PDFAutorenameApp:
         self.rename_btn.update()
         self.show_status(
             f"识别完成：成功 {ok_count} / 共 {total}",
-            success=ok_count > 0,
-        )
+            success=ok_count > 0)
         self.update_stats()
 
     def _row_summary(self, info):
@@ -1260,13 +1179,12 @@ class PDFAutorenameApp:
             self._start_rename(targets)
 
         self.page.dialog = ft.AlertDialog(
-            title=ft.Text("确认改名", font_family=self.font_family),
-            content=ft.Text("\n".join(msg_lines), font_family=self.font_family),
+            title=ft.Text("确认改名"),
+            content=ft.Text("\n".join(msg_lines)),
             actions=[
                 ft.TextButton("取消", on_click=self.close_dialog),
                 ft.TextButton("确定", on_click=do_confirm),
-            ],
-        )
+            ])
         self.page.dialog.open = True
         self.page.update()
 
@@ -1282,9 +1200,8 @@ class PDFAutorenameApp:
 
         threading.Thread(
             target=self._do_rename,
-            args=(targets,),
-            daemon=True,
-        ).start()
+            args=(targets),
+            daemon=True).start()
 
     def _do_rename(self, targets):
         """后台线程：依次改名"""
@@ -1336,18 +1253,16 @@ class PDFAutorenameApp:
     def show_status(self, message: str, success: bool = True):
         self.status_text.value = message
         self.page.snack_bar = ft.SnackBar(
-            ft.Text(message, font_family=self.font_family),
+            ft.Text(message),
             bgcolor=ft.Colors.GREEN if success else ft.Colors.RED,
-            open=True,
-        )
+            open=True)
         self.page.update()
 
     def show_info(self, title: str, message: str):
         self.page.dialog = ft.AlertDialog(
-            title=ft.Text(title, font_family=self.font_family),
-            content=ft.Text(message, font_family=self.font_family),
-            actions=[ft.TextButton("关闭", on_click=self.close_dialog)],
-        )
+            title=ft.Text(title),
+            content=ft.Text(message),
+            actions=[ft.TextButton("关闭", on_click=self.close_dialog)])
         self.page.dialog.open = True
         self.page.update()
 

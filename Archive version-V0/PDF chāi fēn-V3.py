@@ -205,7 +205,7 @@ class PDFSplitterApp:
                     widget.config(font=(self.current_font[0], 10))
                 elif isinstance(widget, tk.LabelFrame):
                     widget.config(font=(self.current_font[0], 10, "bold"))
-            except:
+            except Exception:
                 continue
 
     def select_file(self):

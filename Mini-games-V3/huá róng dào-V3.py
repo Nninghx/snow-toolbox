@@ -133,7 +133,7 @@ class HuarongDaoLogic:
             if i == exclude_idx:
                 continue
             for dr in range(p[3]):
-                for dc in range(p[4]):
+                for dc in range(p[2]):
                     grid[(p[0] + dc, p[1] + dr)] = i
         return grid
 

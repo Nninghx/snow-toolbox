@@ -1,4 +1,4 @@
-﻿# 禁止生成 .pyc 文件，避免输出目录被污染
+# 禁止生成 .pyc 文件，避免输出目录被污染
 import sys
 sys.dont_write_bytecode = True
 
@@ -53,7 +53,8 @@ def run_startup_preflight():
             raise RuntimeError("公共基类未成功加载字体")
 
         font_family = current_font[0]
-        return True, font_family
+        icon_path = getattr(base, 'icon_path', None)
+        return font_family, icon_path
     except Exception as exc:
         if root.winfo_exists():
             root.destroy()
@@ -63,11 +64,7 @@ def run_startup_preflight():
             root.destroy()
 
 
-STARTUP_OK, APP_FONT_FAMILY = run_startup_preflight()
-if not STARTUP_OK:
-    raise RuntimeError("启动前置检查失败：项目自带字体无法使用")
-
-
+APP_FONT_FAMILY, APP_ICON_PATH = run_startup_preflight()
 class PDFToImageApp:
     """PDF转图片：选择 PDF -> 设置格式/DPI/质量/页码范围 -> 渲染导出为图片"""
 
@@ -100,12 +97,11 @@ class PDFToImageApp:
         page.window.center()
         page.padding = 16
         page.theme_mode = ft.ThemeMode.LIGHT
-
-        # 设置窗口图标
-        icon_path = get_project_root() / 'Image' / 'icon.ico'
-        if icon_path.exists():
-            page.window.icon = str(icon_path)
-
+        # 全局主题：统一字体族，避免逐控件重复指定 font_family
+        page.theme = ft.Theme(font_family=self.font_family)
+        # 窗口图标由基类暴露的 APP_ICON_PATH 提供，不再本地解析
+        if APP_ICON_PATH:
+            page.window.icon = APP_ICON_PATH
         # 文件 / 目录选择器
         self.file_picker = ft.FilePicker(on_result=self.on_file_picked)
         self.dir_picker = ft.FilePicker(on_result=self.on_dir_picked)
@@ -116,11 +112,9 @@ class PDFToImageApp:
             "未选择文件",
             size=13,
             color=ft.Colors.BLUE_GREY_500,
-            font_family=self.font_family,
             expand=True,
             no_wrap=True,
-            overflow=ft.TextOverflow.ELLIPSIS,
-        )
+            overflow=ft.TextOverflow.ELLIPSIS)
         file_card = self._make_card(
             "PDF文件",
             ft.Row(
@@ -130,9 +124,7 @@ class PDFToImageApp:
                     ft.ElevatedButton("选择文件", icon=ft.Icons.UPLOAD_FILE, on_click=self.select_file, height=36),
                 ],
                 vertical_alignment=ft.CrossAxisAlignment.CENTER,
-                spacing=8,
-            ),
-        )
+                spacing=8))
 
         # 卡片2：页面范围
         self.page_mode = ft.RadioGroup(
@@ -143,37 +135,28 @@ class PDFToImageApp:
                     ft.Radio(
                         value="all",
                         label="全部页面",
-                        label_style=ft.TextStyle(font_family=self.font_family, size=14),
-                    ),
+                        label_style=ft.TextStyle(size=14)),
                     ft.Radio(
                         value="custom",
                         label="指定页码",
-                        label_style=ft.TextStyle(font_family=self.font_family, size=14),
-                    ),
+                        label_style=ft.TextStyle(size=14)),
                 ],
-                spacing=20,
-            ),
-        )
+                spacing=20))
         self.range_field = ft.TextField(
             label="页码范围",
             hint_text="如 1-3,5,7-9",
             expand=True,
             border_radius=8,
             content_padding=ft.padding.all(10),
-            text_size=14,
-            text_style=ft.TextStyle(font_family=self.font_family),
-        )
+            text_size=14)
         self.range_row = ft.Row([self.range_field], visible=False)
         self.page_hint = ft.Text(
             "默认转换 PDF 的全部页面",
             size=12,
-            color=ft.Colors.BLUE_GREY_500,
-            font_family=self.font_family,
-        )
+            color=ft.Colors.BLUE_GREY_500)
         page_card = self._make_card(
             "转换范围",
-            ft.Column([self.page_mode, self.range_row, self.page_hint], spacing=8),
-        )
+            ft.Column([self.page_mode, self.range_row, self.page_hint], spacing=8))
 
         # 卡片3：转换设置
         setting_card = self._make_card(
@@ -184,9 +167,7 @@ class PDFToImageApp:
                     ft.Divider(thickness=1, opacity=0.3),
                     self._build_quality_setting(),
                 ],
-                spacing=8,
-            ),
-        )
+                spacing=8))
 
         # 卡片4：输出位置
         self.output_mode = ft.RadioGroup(
@@ -197,38 +178,30 @@ class PDFToImageApp:
                     ft.Radio(
                         value="same",
                         label="PDF 所在目录",
-                        label_style=ft.TextStyle(font_family=self.font_family, size=14),
-                    ),
+                        label_style=ft.TextStyle(size=14)),
                     ft.Radio(
                         value="custom",
                         label="指定目录",
-                        label_style=ft.TextStyle(font_family=self.font_family, size=14),
-                    ),
+                        label_style=ft.TextStyle(size=14)),
                 ],
-                spacing=20,
-            ),
-        )
+                spacing=20))
         self.output_dir_text = ft.Text(
             "未选择目录",
             size=13,
             color=ft.Colors.BLUE_GREY_500,
-            font_family=self.font_family,
             expand=True,
             no_wrap=True,
-            overflow=ft.TextOverflow.ELLIPSIS,
-        )
+            overflow=ft.TextOverflow.ELLIPSIS)
         self.select_dir_btn = ft.ElevatedButton(
             "选择目录",
             icon=ft.Icons.FOLDER_OPEN,
             on_click=self.select_output_dir,
-            height=36,
-        )
+            height=36)
         self.output_dir_row = ft.Row(
             [self.output_dir_text, self.select_dir_btn],
             vertical_alignment=ft.CrossAxisAlignment.CENTER,
             spacing=8,
-            visible=False,
-        )
+            visible=False)
         output_card = self._make_card(
             "输出位置",
             ft.Column(
@@ -238,13 +211,9 @@ class PDFToImageApp:
                     ft.Text(
                         "图片将保存到所选目录下的「PDF文件名_images」子文件夹",
                         size=12,
-                        color=ft.Colors.BLUE_GREY_500,
-                        font_family=self.font_family,
-                    ),
+                        color=ft.Colors.BLUE_GREY_500),
                 ],
-                spacing=8,
-            ),
-        )
+                spacing=8))
 
         # 进度条与开始按钮
         self.progress = ft.ProgressBar(
@@ -253,19 +222,17 @@ class PDFToImageApp:
             bgcolor=ft.Colors.GREY_200,
             bar_height=6,
             border_radius=4,
-            expand=True,
-        )
-        self.progress_text = ft.Text("", size=12, color=ft.Colors.BLUE_GREY_700, font_family=self.font_family)
+            expand=True)
+        self.progress_text = ft.Text("", size=12, color=ft.Colors.BLUE_GREY_700)
         self.start_btn = ft.ElevatedButton(
             "开始转换",
             icon=ft.Icons.IMAGE,
             on_click=self.start_convert,
-            height=40,
-        )
+            height=40)
 
         # 底部状态栏
-        self.status_text = ft.Text("就绪", size=13, color=ft.Colors.BLUE_GREY_700, font_family=self.font_family)
-        self.stats_text = ft.Text(size=13, color=ft.Colors.BLUE_GREY_700, font_family=self.font_family)
+        self.status_text = ft.Text("就绪", size=13, color=ft.Colors.BLUE_GREY_700)
+        self.stats_text = ft.Text(size=13, color=ft.Colors.BLUE_GREY_700)
 
         page.add(
             ft.Column(
@@ -274,11 +241,10 @@ class PDFToImageApp:
                     ft.Row(
                         [
                             ft.Icon(ft.Icons.IMAGE, size=32, color=ft.Colors.BLUE),
-                            ft.Text("PDF转图片", size=28, weight=ft.FontWeight.BOLD, font_family=self.font_family),
+                            ft.Text("PDF转图片", size=28, weight=ft.FontWeight.BOLD),
                         ],
                         vertical_alignment=ft.CrossAxisAlignment.CENTER,
-                        spacing=10,
-                    ),
+                        spacing=10),
                     ft.Divider(thickness=1, opacity=0.3),
                     file_card,
                     page_card,
@@ -287,25 +253,21 @@ class PDFToImageApp:
                     ft.Row(
                         [self.progress, self.progress_text],
                         vertical_alignment=ft.CrossAxisAlignment.CENTER,
-                        spacing=10,
-                    ),
+                        spacing=10),
                     ft.Row([self.start_btn], alignment=ft.MainAxisAlignment.END),
                     # 底部状态栏
                     ft.Container(
                         content=ft.Row(
                             [self.status_text, self.stats_text],
                             alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
-                            vertical_alignment=ft.CrossAxisAlignment.CENTER,
-                        ),
+                            vertical_alignment=ft.CrossAxisAlignment.CENTER),
                         padding=ft.padding.symmetric(vertical=8, horizontal=12),
                         bgcolor=ft.Colors.BLUE_GREY_50,
                         border_radius=8,
-                        border=ft.border.all(1, ft.Colors.GREY_300),
-                    ),
+                        border=ft.border.all(1, ft.Colors.GREY_300)),
                 ],
                 expand=True,
-                spacing=10,
-            )
+                spacing=10)
         )
 
     def _make_card(self, title, content):
@@ -317,18 +279,14 @@ class PDFToImageApp:
                         title,
                         size=13,
                         weight=ft.FontWeight.BOLD,
-                        color=ft.Colors.BLUE_GREY_700,
-                        font_family=self.font_family,
-                    ),
+                        color=ft.Colors.BLUE_GREY_700),
                     content,
                 ],
-                spacing=8,
-            ),
+                spacing=8),
             padding=ft.padding.all(12),
             border_radius=10,
             bgcolor=ft.Colors.WHITE,
-            border=ft.border.all(1, ft.Colors.GREY_200),
-        )
+            border=ft.border.all(1, ft.Colors.GREY_200))
 
     def _build_format_setting(self):
         """输出格式单选：PNG / JPEG / TIFF / BMP"""
@@ -338,32 +296,27 @@ class PDFToImageApp:
             content=ft.Row(
                 [
                     ft.Radio(value=ext, label=label,
-                             label_style=ft.TextStyle(font_family=self.font_family, size=14))
+                             label_style=ft.TextStyle(size=14))
                     for ext, label in self.FORMATS
                 ],
-                spacing=16,
-            ),
-        )
+                spacing=16))
         return ft.Column([self.format_group], spacing=6)
 
     def _build_quality_setting(self):
         """DPI 与 JPEG 质量（质量行仅 JPEG 格式显示）"""
         dpi_row = ft.Row(
             [
-                ft.Text("分辨率 DPI：", size=13, color=ft.Colors.BLUE_GREY_700, font_family=self.font_family),
+                ft.Text("分辨率 DPI：", size=13, color=ft.Colors.BLUE_GREY_700),
                 ft.Dropdown(
                     value="300",
                     width=120,
                     options=[ft.dropdown.Option(str(v)) for v in self.DPI_OPTIONS],
-                    content_padding=ft.padding.symmetric(horizontal=10, vertical=6),
-                    text_style=ft.TextStyle(font_family=self.font_family),
-                ),
+                    content_padding=ft.padding.symmetric(horizontal=10, vertical=6)),
                 ft.Container(expand=True),
                 self._build_quality_row(),
             ],
             vertical_alignment=ft.CrossAxisAlignment.CENTER,
-            spacing=8,
-        )
+            spacing=8)
         self.dpi_drop = dpi_row.controls[1]
         self.quality_row = dpi_row.controls[3]
         self.quality_row.visible = False
@@ -377,24 +330,20 @@ class PDFToImageApp:
             divisions=99,
             value=90,
             width=200,
-            on_change=self.on_quality_change,
-        )
+            on_change=self.on_quality_change)
         self.quality_text = ft.Text(
             "90%",
             size=13,
             width=40,
-            color=ft.Colors.BLUE_GREY_700,
-            font_family=self.font_family,
-        )
+            color=ft.Colors.BLUE_GREY_700)
         return ft.Row(
             [
-                ft.Text("JPEG质量：", size=13, color=ft.Colors.BLUE_GREY_700, font_family=self.font_family),
+                ft.Text("JPEG质量：", size=13, color=ft.Colors.BLUE_GREY_700),
                 self.quality_slider,
                 self.quality_text,
             ],
             vertical_alignment=ft.CrossAxisAlignment.CENTER,
-            spacing=6,
-        )
+            spacing=6)
 
     def on_quality_change(self, e):
         self.quality_text.value = f"{int(self.quality_slider.value)}%"
@@ -426,8 +375,7 @@ class PDFToImageApp:
             dialog_title="选择PDF文件",
             allow_multiple=False,
             file_type=ft.FilePickerFileType.CUSTOM,
-            allowed_extensions=["pdf"],
-        )
+            allowed_extensions=["pdf"])
 
     def on_file_picked(self, e):
         if not e.files:
@@ -553,8 +501,7 @@ class PDFToImageApp:
         threading.Thread(
             target=self._do_convert,
             args=(page_indices, out_root, fmt, dpi, quality),
-            daemon=True,
-        ).start()
+            daemon=True).start()
 
     def _do_convert(self, page_indices, out_root, fmt, dpi, quality):
         """在后台线程中渲染并保存图片（PDF 文件名_images 子目录）"""
@@ -580,8 +527,7 @@ class PDFToImageApp:
                         img = Image.frombytes(
                             "RGB" if pix.alpha == 0 else "RGBA",
                             (pix.width, pix.height),
-                            pix.samples,
-                        )
+                            pix.samples)
                         if fmt == 'jpg' and img.mode not in ('RGB', 'L'):
                             img = img.convert('RGB')
 
@@ -603,8 +549,7 @@ class PDFToImageApp:
                 self.show_status(f"转换完成：成功 {success}/{total} 个页面")
                 self.show_info(
                     "成功",
-                    f"PDF转图片完成！\n成功 {success}/{total} 个页面\n保存位置：{out_subdir}",
-                )
+                    f"PDF转图片完成！\n成功 {success}/{total} 个页面\n保存位置：{out_subdir}")
                 self._open_output_folder(out_subdir)
             else:
                 self.show_status("转换失败：所有页面均处理失败", success=False)
@@ -639,19 +584,17 @@ class PDFToImageApp:
         """更新状态栏并显示全局提示消息"""
         self.status_text.value = message
         self.page.snack_bar = ft.SnackBar(
-            ft.Text(message, font_family=self.font_family),
+            ft.Text(message),
             bgcolor=ft.Colors.GREEN if success else ft.Colors.RED,
-            open=True,
-        )
+            open=True)
         self.page.update()
 
     def show_info(self, title: str, message: str):
         """显示结果弹窗"""
         self.page.dialog = ft.AlertDialog(
-            title=ft.Text(title, font_family=self.font_family),
-            content=ft.Text(message, font_family=self.font_family),
-            actions=[ft.TextButton("关闭", on_click=lambda e: self.close_dialog())],
-        )
+            title=ft.Text(title),
+            content=ft.Text(message),
+            actions=[ft.TextButton("关闭", on_click=lambda e: self.close_dialog())])
         self.page.dialog.open = True
         self.page.update()
 

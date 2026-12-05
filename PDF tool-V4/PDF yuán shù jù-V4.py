@@ -1,4 +1,4 @@
-﻿# 禁止生成 .pyc 文件
+# 禁止生成 .pyc 文件
 import sys
 sys.dont_write_bytecode = True
 
@@ -52,7 +52,8 @@ def run_startup_preflight():
             raise RuntimeError("公共基类未成功加载字体")
 
         font_family = current_font[0]
-        return True, font_family
+        icon_path = getattr(base, 'icon_path', None)
+        return font_family, icon_path
     except Exception as exc:
         if root.winfo_exists():
             root.destroy()
@@ -62,11 +63,7 @@ def run_startup_preflight():
             root.destroy()
 
 
-STARTUP_OK, APP_FONT_FAMILY = run_startup_preflight()
-if not STARTUP_OK:
-    raise RuntimeError("启动前置检查失败：项目自带字体无法使用")
-
-
+APP_FONT_FAMILY, APP_ICON_PATH = run_startup_preflight()
 # 标准 PDF 元数据字段定义：(PDF key, 显示名, 图标, 是否日期)
 METADATA_FIELDS = [
     ('/Title', '标题', ft.Icons.TITLE, False),
@@ -141,12 +138,11 @@ class PDFMetadataApp:
         page.window.center()
         page.padding = 16
         page.theme_mode = ft.ThemeMode.LIGHT
-
-        # 设置窗口图标
-        icon_path = get_project_root() / 'Image' / 'icon.ico'
-        if icon_path.exists():
-            page.window.icon = str(icon_path)
-
+        # 全局主题：统一字体族，避免逐控件重复指定 font_family
+        page.theme = ft.Theme(font_family=self.font_family)
+        # 窗口图标由基类暴露的 APP_ICON_PATH 提供，不再本地解析
+        if APP_ICON_PATH:
+            page.window.icon = APP_ICON_PATH
         # 文件选择 / 保存对话框
         self.file_picker = ft.FilePicker(on_result=self.on_file_picked)
         self.save_picker = ft.FilePicker(on_result=self.on_save_picked)
@@ -157,11 +153,9 @@ class PDFMetadataApp:
             "未选择文件",
             size=13,
             color=ft.Colors.BLUE_GREY_500,
-            font_family=self.font_family,
             expand=True,
             no_wrap=True,
-            overflow=ft.TextOverflow.ELLIPSIS,
-        )
+            overflow=ft.TextOverflow.ELLIPSIS)
         file_card = self._make_card(
             "PDF文件",
             ft.Row(
@@ -171,9 +165,7 @@ class PDFMetadataApp:
                     ft.ElevatedButton("选择文件", icon=ft.Icons.UPLOAD_FILE, on_click=self.select_file),
                 ],
                 vertical_alignment=ft.CrossAxisAlignment.CENTER,
-                spacing=8,
-            ),
-        )
+                spacing=8))
 
         # 元数据字段卡片（动态生成）
         self.metadata_column = ft.Column(spacing=8)
@@ -185,9 +177,7 @@ class PDFMetadataApp:
                 read_only=True,
                 border_radius=8,
                 content_padding=ft.padding.all(10),
-                text_size=14,
-                text_style=ft.TextStyle(font_family=self.font_family),
-            )
+                text_size=14)
             self.metadata_fields[key] = field
             self.metadata_column.controls.append(field)
 
@@ -199,13 +189,9 @@ class PDFMetadataApp:
                     ft.Text(
                         "选择文件后自动读取元数据，点击「编辑模式」可修改。",
                         size=12,
-                        color=ft.Colors.BLUE_GREY_500,
-                        font_family=self.font_family,
-                    ),
+                        color=ft.Colors.BLUE_GREY_500),
                 ],
-                spacing=8,
-            ),
-        )
+                spacing=8))
 
         # 操作按钮
         self.edit_btn = ft.ElevatedButton(
@@ -213,20 +199,17 @@ class PDFMetadataApp:
             icon=ft.Icons.EDIT,
             on_click=self.toggle_edit_mode,
             height=40,
-            disabled=True,
-        )
+            disabled=True)
         self.save_btn = ft.ElevatedButton(
             "保存修改",
             icon=ft.Icons.SAVE,
             on_click=self.save_metadata,
             height=40,
-            disabled=True,
-        )
+            disabled=True)
         self.reset_btn = ft.TextButton(
             "重置",
             icon=ft.Icons.REFRESH,
-            on_click=self.reset_fields,
-        )
+            on_click=self.reset_fields)
 
         # 进度条
         self.progress = ft.ProgressBar(
@@ -235,13 +218,12 @@ class PDFMetadataApp:
             bgcolor=ft.Colors.GREY_200,
             bar_height=6,
             border_radius=4,
-            expand=True,
-        )
-        self.progress_text = ft.Text("", size=12, color=ft.Colors.BLUE_GREY_700, font_family=self.font_family)
+            expand=True)
+        self.progress_text = ft.Text("", size=12, color=ft.Colors.BLUE_GREY_700)
 
         # 底部状态栏
-        self.status_text = ft.Text("就绪", size=13, color=ft.Colors.BLUE_GREY_700, font_family=self.font_family)
-        self.stats_text = ft.Text(size=13, color=ft.Colors.BLUE_GREY_700, font_family=self.font_family)
+        self.status_text = ft.Text("就绪", size=13, color=ft.Colors.BLUE_GREY_700)
+        self.stats_text = ft.Text(size=13, color=ft.Colors.BLUE_GREY_700)
 
         page.add(
             ft.Column(
@@ -250,41 +232,35 @@ class PDFMetadataApp:
                     ft.Row(
                         [
                             ft.Icon(ft.Icons.INFO_OUTLINE, size=32, color=ft.Colors.BLUE),
-                            ft.Text("PDF元数据", size=28, weight=ft.FontWeight.BOLD, font_family=self.font_family),
+                            ft.Text("PDF元数据", size=28, weight=ft.FontWeight.BOLD),
                         ],
                         vertical_alignment=ft.CrossAxisAlignment.CENTER,
-                        spacing=10,
-                    ),
+                        spacing=10),
                     ft.Divider(thickness=1, opacity=0.3),
                     file_card,
                     metadata_card,
                     ft.Row(
                         [self.progress, self.progress_text],
                         vertical_alignment=ft.CrossAxisAlignment.CENTER,
-                        spacing=10,
-                    ),
+                        spacing=10),
                     ft.Row(
                         [self.reset_btn, self.edit_btn, self.save_btn],
                         alignment=ft.MainAxisAlignment.END,
-                        spacing=10,
-                    ),
+                        spacing=10),
                     # 底部状态栏
                     ft.Container(
                         content=ft.Row(
                             [self.status_text, self.stats_text],
                             alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
-                            vertical_alignment=ft.CrossAxisAlignment.CENTER,
-                        ),
+                            vertical_alignment=ft.CrossAxisAlignment.CENTER),
                         padding=ft.padding.symmetric(vertical=8, horizontal=12),
                         bgcolor=ft.Colors.BLUE_GREY_50,
                         border_radius=8,
-                        border=ft.border.all(1, ft.Colors.GREY_300),
-                    ),
+                        border=ft.border.all(1, ft.Colors.GREY_300)),
                 ],
                 expand=True,
                 spacing=10,
-                scroll=ft.ScrollMode.AUTO,
-            )
+                scroll=ft.ScrollMode.AUTO)
         )
 
     def _make_card(self, title, content):
@@ -296,26 +272,21 @@ class PDFMetadataApp:
                         title,
                         size=13,
                         weight=ft.FontWeight.BOLD,
-                        color=ft.Colors.BLUE_GREY_700,
-                        font_family=self.font_family,
-                    ),
+                        color=ft.Colors.BLUE_GREY_700),
                     content,
                 ],
-                spacing=8,
-            ),
+                spacing=8),
             padding=ft.padding.all(12),
             border_radius=10,
             bgcolor=ft.Colors.WHITE,
-            border=ft.border.all(1, ft.Colors.GREY_200),
-        )
+            border=ft.border.all(1, ft.Colors.GREY_200))
 
     def select_file(self, e):
         self.file_picker.pick_files(
             dialog_title="选择PDF文件",
             allow_multiple=False,
             file_type=ft.FilePickerFileType.CUSTOM,
-            allowed_extensions=["pdf"],
-        )
+            allowed_extensions=["pdf"])
 
     def on_file_picked(self, e):
         if not e.files:
@@ -425,8 +396,7 @@ class PDFMetadataApp:
         self.save_picker.save_file(
             dialog_title="保存修改后的PDF",
             file_name=f"{base_name}_edited.pdf",
-            allowed_extensions=["pdf"],
-        )
+            allowed_extensions=["pdf"])
 
     def on_save_picked(self, e):
         if not e.path:
@@ -459,8 +429,7 @@ class PDFMetadataApp:
         threading.Thread(
             target=self._do_save,
             args=(output_path, new_metadata),
-            daemon=True,
-        ).start()
+            daemon=True).start()
 
     def _do_save(self, output_path, new_metadata):
         """后台线程：写入修改后的元数据"""
@@ -495,8 +464,7 @@ class PDFMetadataApp:
                 "成功",
                 f"元数据保存成功!\n"
                 f"共修改 {changed} 个字段\n"
-                f"保存到: {output_path}",
-            )
+                f"保存到: {output_path}")
 
             # 更新原始元数据为当前值
             self.original_metadata = dict(new_metadata)
@@ -511,19 +479,17 @@ class PDFMetadataApp:
         """显示状态消息（底部状态栏 + SnackBar）"""
         self.status_text.value = message
         self.page.snack_bar = ft.SnackBar(
-            ft.Text(message, font_family=self.font_family),
+            ft.Text(message),
             bgcolor=ft.Colors.GREEN if success else ft.Colors.RED,
-            open=True,
-        )
+            open=True)
         self.page.update()
 
     def show_info(self, title: str, message: str):
         """显示信息对话框"""
         self.page.dialog = ft.AlertDialog(
-            title=ft.Text(title, font_family=self.font_family),
-            content=ft.Text(message, font_family=self.font_family),
-            actions=[ft.TextButton("关闭", on_click=lambda e: self.close_dialog())],
-        )
+            title=ft.Text(title),
+            content=ft.Text(message),
+            actions=[ft.TextButton("关闭", on_click=lambda e: self.close_dialog())])
         self.page.dialog.open = True
         self.page.update()
 

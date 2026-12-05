@@ -21,7 +21,7 @@ class HpoiImageDownloader:
         try:
             import ctypes
             ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID('hpoi.image.downloader.v1')
-        except:
+        except Exception:
             pass
         
         # 下载状态
@@ -396,7 +396,7 @@ class HpoiImageDownloader:
             min_size = int(self.min_size_var.get().strip())
             if min_size <= 0:
                 raise ValueError()
-        except:
+        except Exception:
             messagebox.showerror("错误", "最小尺寸必须是正整数！")
             return
         

@@ -1,4 +1,4 @@
-﻿# 禁止生成 .pyc 文件
+# 禁止生成 .pyc 文件
 import sys
 sys.dont_write_bytecode = True
 
@@ -51,7 +51,8 @@ def run_startup_preflight():
             raise RuntimeError("公共基类未成功加载字体")
 
         font_family = current_font[0]
-        return True, font_family
+        icon_path = getattr(base, 'icon_path', None)
+        return font_family, icon_path
     except Exception as exc:
         if root.winfo_exists():
             root.destroy()
@@ -61,11 +62,7 @@ def run_startup_preflight():
             root.destroy()
 
 
-STARTUP_OK, APP_FONT_FAMILY = run_startup_preflight()
-if not STARTUP_OK:
-    raise RuntimeError("启动前置检查失败：项目自带字体无法使用")
-
-
+APP_FONT_FAMILY, APP_ICON_PATH = run_startup_preflight()
 class PDFPageDeleterApp:
     def __init__(self):
         self.page = None
@@ -84,12 +81,11 @@ class PDFPageDeleterApp:
         page.window.center()
         page.padding = 16
         page.theme_mode = ft.ThemeMode.LIGHT
-
-        # 设置窗口图标
-        icon_path = get_project_root() / 'Image' / 'icon.ico'
-        if icon_path.exists():
-            page.window.icon = str(icon_path)
-
+        # 全局主题：统一字体族，避免逐控件重复指定 font_family
+        page.theme = ft.Theme(font_family=self.font_family)
+        # 窗口图标由基类暴露的 APP_ICON_PATH 提供，不再本地解析
+        if APP_ICON_PATH:
+            page.window.icon = APP_ICON_PATH
         # 文件选择 / 保存对话框
         self.file_picker = ft.FilePicker(on_result=self.on_file_picked)
         self.save_picker = ft.FilePicker(on_result=self.on_save_picked)
@@ -100,11 +96,9 @@ class PDFPageDeleterApp:
             "未选择文件",
             size=13,
             color=ft.Colors.BLUE_GREY_500,
-            font_family=self.font_family,
             expand=True,
             no_wrap=True,
-            overflow=ft.TextOverflow.ELLIPSIS,
-        )
+            overflow=ft.TextOverflow.ELLIPSIS)
         file_card = self._make_card(
             "PDF文件",
             ft.Row(
@@ -114,9 +108,7 @@ class PDFPageDeleterApp:
                     ft.ElevatedButton("选择文件", icon=ft.Icons.UPLOAD_FILE, on_click=self.select_file),
                 ],
                 vertical_alignment=ft.CrossAxisAlignment.CENTER,
-                spacing=8,
-            ),
-        )
+                spacing=8))
 
         # 删除模式卡片
         self.mode_group = ft.RadioGroup(
@@ -127,37 +119,28 @@ class PDFPageDeleterApp:
                     ft.Radio(
                         value="range",
                         label="指定页码删除",
-                        label_style=ft.TextStyle(font_family=self.font_family, size=14),
-                    ),
+                        label_style=ft.TextStyle(size=14)),
                     ft.Radio(
                         value="keep",
                         label="保留指定页面（删除其余）",
-                        label_style=ft.TextStyle(font_family=self.font_family, size=14),
-                    ),
+                        label_style=ft.TextStyle(size=14)),
                 ],
-                spacing=14,
-            ),
-        )
+                spacing=14))
         self.range_field = ft.TextField(
             label="要删除的页码",
             hint_text="如 2,5-8,10",
             expand=True,
             border_radius=8,
             content_padding=ft.padding.all(10),
-            text_size=14,
-            text_style=ft.TextStyle(font_family=self.font_family),
-        )
+            text_size=14)
         self.range_row = ft.Row([self.range_field])
         self.hint_text = ft.Text(
             "输入要删除的页码，多个页码用逗号分隔，连续页码用连字符表示。",
             size=12,
-            color=ft.Colors.BLUE_GREY_500,
-            font_family=self.font_family,
-        )
+            color=ft.Colors.BLUE_GREY_500)
         mode_card = self._make_card(
             "删除选项",
-            ft.Column([self.mode_group, self.range_row, self.hint_text], spacing=8),
-        )
+            ft.Column([self.mode_group, self.range_row, self.hint_text], spacing=8))
 
         # 进度条与操作按钮
         self.progress = ft.ProgressBar(
@@ -166,19 +149,17 @@ class PDFPageDeleterApp:
             bgcolor=ft.Colors.GREY_200,
             bar_height=6,
             border_radius=4,
-            expand=True,
-        )
-        self.progress_text = ft.Text("", size=12, color=ft.Colors.BLUE_GREY_700, font_family=self.font_family)
+            expand=True)
+        self.progress_text = ft.Text("", size=12, color=ft.Colors.BLUE_GREY_700)
         self.delete_btn = ft.ElevatedButton(
             "删除页面",
             icon=ft.Icons.DELETE_FOREVER,
             on_click=self.delete_pages,
-            height=40,
-        )
+            height=40)
 
         # 底部状态栏
-        self.status_text = ft.Text("就绪", size=13, color=ft.Colors.BLUE_GREY_700, font_family=self.font_family)
-        self.stats_text = ft.Text(size=13, color=ft.Colors.BLUE_GREY_700, font_family=self.font_family)
+        self.status_text = ft.Text("就绪", size=13, color=ft.Colors.BLUE_GREY_700)
+        self.stats_text = ft.Text(size=13, color=ft.Colors.BLUE_GREY_700)
 
         page.add(
             ft.Column(
@@ -187,37 +168,32 @@ class PDFPageDeleterApp:
                     ft.Row(
                         [
                             ft.Icon(ft.Icons.DELETE_FOREVER, size=32, color=ft.Colors.BLUE),
-                            ft.Text("PDF删除页面", size=28, weight=ft.FontWeight.BOLD, font_family=self.font_family),
+                            ft.Text("PDF删除页面", size=28, weight=ft.FontWeight.BOLD),
                         ],
                         vertical_alignment=ft.CrossAxisAlignment.CENTER,
-                        spacing=10,
-                    ),
+                        spacing=10),
                     ft.Divider(thickness=1, opacity=0.3),
                     file_card,
                     mode_card,
                     ft.Row(
                         [self.progress, self.progress_text],
                         vertical_alignment=ft.CrossAxisAlignment.CENTER,
-                        spacing=10,
-                    ),
+                        spacing=10),
                     ft.Row([self.delete_btn], alignment=ft.MainAxisAlignment.END),
                     # 底部状态栏
                     ft.Container(
                         content=ft.Row(
                             [self.status_text, self.stats_text],
                             alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
-                            vertical_alignment=ft.CrossAxisAlignment.CENTER,
-                        ),
+                            vertical_alignment=ft.CrossAxisAlignment.CENTER),
                         padding=ft.padding.symmetric(vertical=8, horizontal=12),
                         bgcolor=ft.Colors.BLUE_GREY_50,
                         border_radius=8,
-                        border=ft.border.all(1, ft.Colors.GREY_300),
-                    ),
+                        border=ft.border.all(1, ft.Colors.GREY_300)),
                 ],
                 expand=True,
                 spacing=10,
-                scroll=ft.ScrollMode.AUTO,
-            )
+                scroll=ft.ScrollMode.AUTO)
         )
 
     def _make_card(self, title, content):
@@ -229,26 +205,21 @@ class PDFPageDeleterApp:
                         title,
                         size=13,
                         weight=ft.FontWeight.BOLD,
-                        color=ft.Colors.BLUE_GREY_700,
-                        font_family=self.font_family,
-                    ),
+                        color=ft.Colors.BLUE_GREY_700),
                     content,
                 ],
-                spacing=8,
-            ),
+                spacing=8),
             padding=ft.padding.all(12),
             border_radius=10,
             bgcolor=ft.Colors.WHITE,
-            border=ft.border.all(1, ft.Colors.GREY_200),
-        )
+            border=ft.border.all(1, ft.Colors.GREY_200))
 
     def select_file(self, e):
         self.file_picker.pick_files(
             dialog_title="选择PDF文件",
             allow_multiple=False,
             file_type=ft.FilePickerFileType.CUSTOM,
-            allowed_extensions=["pdf"],
-        )
+            allowed_extensions=["pdf"])
 
     def on_file_picked(self, e):
         if not e.files:
@@ -346,8 +317,7 @@ class PDFPageDeleterApp:
         self.save_picker.save_file(
             dialog_title="保存删除页面后的PDF",
             file_name=f"{base_name}_{suffix}.pdf",
-            allowed_extensions=["pdf"],
-        )
+            allowed_extensions=["pdf"])
 
     def on_save_picked(self, e):
         if not e.path:
@@ -376,8 +346,7 @@ class PDFPageDeleterApp:
         threading.Thread(
             target=self._do_delete,
             args=(output_path, indices, is_keep_mode),
-            daemon=True,
-        ).start()
+            daemon=True).start()
 
     def _do_delete(self, output_path, indices, is_keep_mode):
         """后台线程：从 PDF 中删除指定页面并保存"""
@@ -415,8 +384,7 @@ class PDFPageDeleterApp:
                 "成功",
                 f"PDF删除页面完成!\n"
                 f"原 {total} 页，删除 {delete_count} 页，剩余 {remaining} 页\n"
-                f"保存到: {output_path}",
-            )
+                f"保存到: {output_path}")
         except Exception as err:
             self.show_status(f"删除失败: {err}", success=False)
         finally:
@@ -435,19 +403,17 @@ class PDFPageDeleterApp:
         """显示状态消息（底部状态栏 + SnackBar）"""
         self.status_text.value = message
         self.page.snack_bar = ft.SnackBar(
-            ft.Text(message, font_family=self.font_family),
+            ft.Text(message),
             bgcolor=ft.Colors.GREEN if success else ft.Colors.RED,
-            open=True,
-        )
+            open=True)
         self.page.update()
 
     def show_info(self, title: str, message: str):
         """显示信息对话框"""
         self.page.dialog = ft.AlertDialog(
-            title=ft.Text(title, font_family=self.font_family),
-            content=ft.Text(message, font_family=self.font_family),
-            actions=[ft.TextButton("关闭", on_click=lambda e: self.close_dialog())],
-        )
+            title=ft.Text(title),
+            content=ft.Text(message),
+            actions=[ft.TextButton("关闭", on_click=lambda e: self.close_dialog())])
         self.page.dialog.open = True
         self.page.update()
 

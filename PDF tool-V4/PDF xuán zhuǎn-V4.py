@@ -1,4 +1,4 @@
-﻿# 禁止生成 .pyc 文件
+# 禁止生成 .pyc 文件
 import sys
 sys.dont_write_bytecode = True
 
@@ -51,7 +51,8 @@ def run_startup_preflight():
             raise RuntimeError("公共基类未成功加载字体")
 
         font_family = current_font[0]
-        return True, font_family
+        icon_path = getattr(base, 'icon_path', None)
+        return font_family, icon_path
     except Exception as exc:
         if root.winfo_exists():
             root.destroy()
@@ -61,11 +62,7 @@ def run_startup_preflight():
             root.destroy()
 
 
-STARTUP_OK, APP_FONT_FAMILY = run_startup_preflight()
-if not STARTUP_OK:
-    raise RuntimeError("启动前置检查失败：项目自带字体无法使用")
-
-
+APP_FONT_FAMILY, APP_ICON_PATH = run_startup_preflight()
 class PDFRotatorApp:
     def __init__(self):
         self.page = None
@@ -84,12 +81,11 @@ class PDFRotatorApp:
         page.window.center()
         page.padding = 16
         page.theme_mode = ft.ThemeMode.LIGHT
-
-        # 设置窗口图标
-        icon_path = get_project_root() / 'Image' / 'icon.ico'
-        if icon_path.exists():
-            page.window.icon = str(icon_path)
-
+        # 全局主题：统一字体族，避免逐控件重复指定 font_family
+        page.theme = ft.Theme(font_family=self.font_family)
+        # 窗口图标由基类暴露的 APP_ICON_PATH 提供，不再本地解析
+        if APP_ICON_PATH:
+            page.window.icon = APP_ICON_PATH
         # 文件选择 / 保存对话框
         self.file_picker = ft.FilePicker(on_result=self.on_file_picked)
         self.save_picker = ft.FilePicker(on_result=self.on_save_picked)
@@ -100,11 +96,9 @@ class PDFRotatorApp:
             "未选择文件",
             size=13,
             color=ft.Colors.BLUE_GREY_500,
-            font_family=self.font_family,
             expand=True,
             no_wrap=True,
-            overflow=ft.TextOverflow.ELLIPSIS,
-        )
+            overflow=ft.TextOverflow.ELLIPSIS)
         file_card = self._make_card(
             "PDF文件",
             ft.Row(
@@ -114,9 +108,7 @@ class PDFRotatorApp:
                     ft.ElevatedButton("选择文件", icon=ft.Icons.UPLOAD_FILE, on_click=self.select_file),
                 ],
                 vertical_alignment=ft.CrossAxisAlignment.CENTER,
-                spacing=8,
-            ),
-        )
+                spacing=8))
 
         # 旋转角度卡片
         self.angle_group = ft.RadioGroup(
@@ -127,23 +119,17 @@ class PDFRotatorApp:
                     ft.Radio(value="180", label="旋转 180°"),
                     ft.Radio(value="270", label="逆时针 90°"),
                 ],
-                spacing=14,
-            ),
-        )
+                spacing=14))
         for radio in self.angle_group.content.controls:
-            radio.label_style = ft.TextStyle(font_family=self.font_family, size=14)
+            radio.label_style = ft.TextStyle(size=14)
         angle_card = self._make_card(
             "旋转角度",
             ft.Column(
                 [self.angle_group, ft.Text(
                     "以页面当前方向为基准累加旋转；若 PDF 原页面已有旋转，会在此基础上叠加。",
                     size=12,
-                    color=ft.Colors.BLUE_GREY_500,
-                    font_family=self.font_family,
-                )],
-                spacing=8,
-            ),
-        )
+                    color=ft.Colors.BLUE_GREY_500)],
+                spacing=8))
 
         # 旋转范围卡片
         self.scope_group = ft.RadioGroup(
@@ -154,25 +140,20 @@ class PDFRotatorApp:
                     ft.Radio(value="all", label="全部页面"),
                     ft.Radio(value="range", label="指定页面"),
                 ],
-                spacing=14,
-            ),
-        )
+                spacing=14))
         for radio in self.scope_group.content.controls:
-            radio.label_style = ft.TextStyle(font_family=self.font_family, size=14)
+            radio.label_style = ft.TextStyle(size=14)
         self.range_field = ft.TextField(
             label="页码范围",
             hint_text="如 1-3,5,7-9",
             expand=True,
             border_radius=8,
             content_padding=ft.padding.all(10),
-            text_size=14,
-            text_style=ft.TextStyle(font_family=self.font_family),
-        )
+            text_size=14)
         self.range_row = ft.Row([self.range_field], visible=False)
         scope_card = self._make_card(
             "旋转范围",
-            ft.Column([self.scope_group, self.range_row], spacing=8),
-        )
+            ft.Column([self.scope_group, self.range_row], spacing=8))
 
         # 进度条与操作按钮
         self.progress = ft.ProgressBar(
@@ -181,19 +162,17 @@ class PDFRotatorApp:
             bgcolor=ft.Colors.GREY_200,
             bar_height=6,
             border_radius=4,
-            expand=True,
-        )
-        self.progress_text = ft.Text("", size=12, color=ft.Colors.BLUE_GREY_700, font_family=self.font_family)
+            expand=True)
+        self.progress_text = ft.Text("", size=12, color=ft.Colors.BLUE_GREY_700)
         self.rotate_btn = ft.ElevatedButton(
             "旋转PDF",
             icon=ft.Icons.ROTATE_RIGHT,
             on_click=self.rotate_pdf,
-            height=40,
-        )
+            height=40)
 
         # 底部状态栏
-        self.status_text = ft.Text("就绪", size=13, color=ft.Colors.BLUE_GREY_700, font_family=self.font_family)
-        self.stats_text = ft.Text(size=13, color=ft.Colors.BLUE_GREY_700, font_family=self.font_family)
+        self.status_text = ft.Text("就绪", size=13, color=ft.Colors.BLUE_GREY_700)
+        self.stats_text = ft.Text(size=13, color=ft.Colors.BLUE_GREY_700)
 
         page.add(
             ft.Column(
@@ -202,11 +181,10 @@ class PDFRotatorApp:
                     ft.Row(
                         [
                             ft.Icon(ft.Icons.ROTATE_RIGHT, size=32, color=ft.Colors.BLUE),
-                            ft.Text("PDF旋转", size=28, weight=ft.FontWeight.BOLD, font_family=self.font_family),
+                            ft.Text("PDF旋转", size=28, weight=ft.FontWeight.BOLD),
                         ],
                         vertical_alignment=ft.CrossAxisAlignment.CENTER,
-                        spacing=10,
-                    ),
+                        spacing=10),
                     ft.Divider(thickness=1, opacity=0.3),
                     file_card,
                     angle_card,
@@ -214,26 +192,22 @@ class PDFRotatorApp:
                     ft.Row(
                         [self.progress, self.progress_text],
                         vertical_alignment=ft.CrossAxisAlignment.CENTER,
-                        spacing=10,
-                    ),
+                        spacing=10),
                     ft.Row([self.rotate_btn], alignment=ft.MainAxisAlignment.END),
                     # 底部状态栏
                     ft.Container(
                         content=ft.Row(
                             [self.status_text, self.stats_text],
                             alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
-                            vertical_alignment=ft.CrossAxisAlignment.CENTER,
-                        ),
+                            vertical_alignment=ft.CrossAxisAlignment.CENTER),
                         padding=ft.padding.symmetric(vertical=8, horizontal=12),
                         bgcolor=ft.Colors.BLUE_GREY_50,
                         border_radius=8,
-                        border=ft.border.all(1, ft.Colors.GREY_300),
-                    ),
+                        border=ft.border.all(1, ft.Colors.GREY_300)),
                 ],
                 expand=True,
                 spacing=10,
-                scroll=ft.ScrollMode.AUTO,
-            )
+                scroll=ft.ScrollMode.AUTO)
         )
 
     def _make_card(self, title, content):
@@ -245,26 +219,21 @@ class PDFRotatorApp:
                         title,
                         size=13,
                         weight=ft.FontWeight.BOLD,
-                        color=ft.Colors.BLUE_GREY_700,
-                        font_family=self.font_family,
-                    ),
+                        color=ft.Colors.BLUE_GREY_700),
                     content,
                 ],
-                spacing=8,
-            ),
+                spacing=8),
             padding=ft.padding.all(12),
             border_radius=10,
             bgcolor=ft.Colors.WHITE,
-            border=ft.border.all(1, ft.Colors.GREY_200),
-        )
+            border=ft.border.all(1, ft.Colors.GREY_200))
 
     def select_file(self, e):
         self.file_picker.pick_files(
             dialog_title="选择PDF文件",
             allow_multiple=False,
             file_type=ft.FilePickerFileType.CUSTOM,
-            allowed_extensions=["pdf"],
-        )
+            allowed_extensions=["pdf"])
 
     def on_file_picked(self, e):
         if not e.files:
@@ -344,8 +313,7 @@ class PDFRotatorApp:
         self.save_picker.save_file(
             dialog_title="保存旋转后的PDF",
             file_name=f"{base_name}_旋转{angle}.pdf",
-            allowed_extensions=["pdf"],
-        )
+            allowed_extensions=["pdf"])
 
     def on_save_picked(self, e):
         if not e.path:
@@ -375,8 +343,7 @@ class PDFRotatorApp:
         threading.Thread(
             target=self._do_rotate,
             args=(output_path, angle, page_indices),
-            daemon=True,
-        ).start()
+            daemon=True).start()
 
     def _do_rotate(self, output_path, angle, page_indices):
         """后台线程：设置页面旋转属性并保存（pikepdf C++ 操作释放 GIL）"""
@@ -408,8 +375,7 @@ class PDFRotatorApp:
             angle_desc = {90: "顺时针90°", 180: "180°", 270: "逆时针90°"}.get(angle, f"{angle}°")
             self.show_info(
                 "成功",
-                f"PDF旋转完成!\n共旋转 {total} 页（{angle_desc}）\n保存到: {output_path}",
-            )
+                f"PDF旋转完成!\n共旋转 {total} 页（{angle_desc}）\n保存到: {output_path}")
         except Exception as err:
             self.show_status(f"旋转失败: {err}", success=False)
         finally:
@@ -428,19 +394,17 @@ class PDFRotatorApp:
         """显示状态消息（底部状态栏 + SnackBar）"""
         self.status_text.value = message
         self.page.snack_bar = ft.SnackBar(
-            ft.Text(message, font_family=self.font_family),
+            ft.Text(message),
             bgcolor=ft.Colors.GREEN if success else ft.Colors.RED,
-            open=True,
-        )
+            open=True)
         self.page.update()
 
     def show_info(self, title: str, message: str):
         """显示信息对话框"""
         self.page.dialog = ft.AlertDialog(
-            title=ft.Text(title, font_family=self.font_family),
-            content=ft.Text(message, font_family=self.font_family),
-            actions=[ft.TextButton("关闭", on_click=lambda e: self.close_dialog())],
-        )
+            title=ft.Text(title),
+            content=ft.Text(message),
+            actions=[ft.TextButton("关闭", on_click=lambda e: self.close_dialog())])
         self.page.dialog.open = True
         self.page.update()
 

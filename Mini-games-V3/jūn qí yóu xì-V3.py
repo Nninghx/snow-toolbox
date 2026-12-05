@@ -30,10 +30,8 @@ del _base_spec, _base_module
 
 
 # ---- 常量定义 ----
-# 经典军棋棋盘：7 列 × 6 行/方，共 12 行
-# Col0/Col3/Col6 为纵向铁路通道，贯穿双方
-# 山界只在 Col1-Col2、Col4-Col5 之间（Col0/3/6 为山口可自由跨越）
-ROWS, COLS = 12, 7
+# 经典军棋棋盘：12 行 × 5 列（每方 6 行）
+ROWS, COLS = 12, 5
 RED, BLUE = 1, 2
 
 # 棋子类型标识
@@ -45,6 +43,13 @@ PIECE_NAMES = {
     BRIGADE: '旅长', REGIMENT: '团长', BATTALION: '营长',
     COMPANY: '连长', PLATOON: '排长', ENGINEER: '工兵',
     BOMB: '炸弹', MINE: '地雷', FLAG: '军旗',
+}
+# 单字显示（模仿网页风格）
+PIECE_CHARS = {
+    COMMANDER: '司', GENERAL: '军', COLONEL: '师',
+    BRIGADE: '旅', REGIMENT: '团', BATTALION: '营',
+    COMPANY: '连', PLATOON: '排', ENGINEER: '工',
+    BOMB: '炸', MINE: '雷', FLAG: '旗',
 }
 PIECE_RANK = {
     COMMANDER: 9, GENERAL: 8, COLONEL: 7, BRIGADE: 6,
@@ -59,24 +64,27 @@ PIECE_VALUES = {
 DIRS4 = [(-1, 0), (1, 0), (0, -1), (0, 1)]
 
 # ---- 棋盘地形 ----
-# 大本营：每方底线 Col1、Col5
-HEADQUARTERS = {(0, 1): RED, (0, 5): RED, (11, 1): BLUE, (11, 5): BLUE}
+# 大本营：每方底线 Col1、Col3
+HEADQUARTERS = {(0, 1): RED, (0, 3): RED, (11, 1): BLUE, (11, 3): BLUE}
 # 行营：每方 5 个（品字分布）
 CAMPS = {
-    (1, 2): RED, (1, 4): RED,       # 底营
-    (3, 3): RED,                     # 中营
-    (4, 2): RED, (4, 4): RED,       # 前营
-    (10, 2): BLUE, (10, 4): BLUE,
-    (8, 3): BLUE,
-    (7, 2): BLUE, (7, 4): BLUE,
+    (2, 1): RED, (2, 3): RED,       # 底营
+    (3, 2): RED,                     # 中营
+    (4, 1): RED, (4, 3): RED,       # 前营
+    (7, 1): BLUE, (7, 3): BLUE,
+    (8, 2): BLUE,
+    (9, 1): BLUE, (9, 3): BLUE,
 }
-# 铁路线：纵向通道 Col0/3/6 + 横线 Row0/5/6/11
-RAILROAD_COLS = {0, 3, 6}
+# 行营对角连接线（X 形）
+CAMP_CONNECTIONS = [
+    ((2, 1), (3, 2)), ((2, 3), (3, 2)),
+    ((3, 2), (4, 1)), ((3, 2), (4, 3)),
+    ((7, 1), (8, 2)), ((7, 3), (8, 2)),
+    ((8, 2), (9, 1)), ((8, 2), (9, 3)),
+]
+# 铁路线：纵向 Col0/2/4 + 横线 Row0/5/6/11
+RAILROAD_COLS = {0, 2, 4}
 RAILROAD_ROWS = {0, 5, 6, 11}
-# 山口列：山界不阻断的列（可自由跨越）
-MOUNTAIN_PASSES = {0, 3, 6}
-# 山界行对：row 5 ↔ row 6
-BOUNDARY_ROWS = {(5, 6), (6, 5)}
 
 
 # ---- 初始布局 ----
@@ -84,122 +92,70 @@ def _build_initial():
     """构建初始棋子布局（每方 25 子）
 
     约束：军旗→大本营；地雷→后两行；炸弹→不在前线行。
+    棋盘 12×5，每方 6 行 × 5 列 = 30 位，5 行营空位，25 子。
     """
     pieces = {}
     # ---- 红方（rows 0-5）----
-    # row 0: 7 子（含大本营）
-    pieces[(0, 0)] = (RED, MINE)
-    pieces[(0, 1)] = (RED, FLAG)     # 军旗
-    pieces[(0, 2)] = (RED, COLONEL)
-    pieces[(0, 3)] = (RED, MINE)
-    pieces[(0, 4)] = (RED, COLONEL)
-    pieces[(0, 5)] = (RED, MINE)
-    pieces[(0, 6)] = (RED, BOMB)
-    # row 1: 5 子（行营 (1,2)(1,4) 不放子）
-    pieces[(1, 0)] = (RED, REGIMENT)
-    pieces[(1, 1)] = (RED, BOMB)
-    pieces[(1, 3)] = (RED, REGIMENT)
-    pieces[(1, 5)] = (RED, BOMB)
-    pieces[(1, 6)] = (RED, GENERAL)
-    # row 2: 7 子
-    pieces[(2, 0)] = (RED, BRIGADE)
-    pieces[(2, 1)] = (RED, BATTALION)
-    pieces[(2, 2)] = (RED, COMPANY)
-    pieces[(2, 3)] = (RED, COMPANY)
-    pieces[(2, 4)] = (RED, BATTALION)
-    pieces[(2, 5)] = (RED, COMPANY)
-    pieces[(2, 6)] = (RED, BRIGADE)
-    # row 3: 6 子（行营 (3,3) 不放子）
-    pieces[(3, 0)] = (RED, GENERAL)
-    pieces[(3, 1)] = (RED, PLATOON)
-    pieces[(3, 2)] = (RED, PLATOON)
-    pieces[(3, 4)] = (RED, PLATOON)
-    pieces[(3, 5)] = (RED, ENGINEER)
-    pieces[(3, 6)] = (RED, ENGINEER)
-    # row 4: 5 子（行营 (4,2)(4,4) 不放子）
-    pieces[(4, 0)] = (RED, ENGINEER)
-    pieces[(4, 1)] = (RED, PLATOON)
-    pieces[(4, 3)] = (RED, PLATOON)
-    pieces[(4, 5)] = (RED, ENGINEER)
-    pieces[(4, 6)] = (RED, BATTALION)
-    # row 5: 5 子（铁路前线）
-    pieces[(5, 0)] = (RED, COMPANY)
-    pieces[(5, 2)] = (RED, PLATOON)
-    pieces[(5, 3)] = (RED, PLATOON)
-    pieces[(5, 4)] = (RED, PLATOON)
-    pieces[(5, 6)] = (RED, COMPANY)
-    # 红方: 7+5+7+6+5+5 = 35? 让我重数
-    # row0=7, row1=5, row2=7, row3=6, row4=5, row5=5 → 35 太多了！
-    # 需要重新分配，每方只有 25 子
-    pieces.clear()
-
-    # 重新分配红方 25 子：
     # row 0: 5 子（含大本营 2 子）
     pieces[(0, 0)] = (RED, MINE)
-    pieces[(0, 1)] = (RED, FLAG)
-    pieces[(0, 3)] = (RED, MINE)
-    pieces[(0, 5)] = (RED, MINE)
-    pieces[(0, 6)] = (RED, COLONEL)
-    # row 1: 4 子（行营 (1,2)(1,4) 不放子）
+    pieces[(0, 1)] = (RED, FLAG)     # 军旗
+    pieces[(0, 2)] = (RED, MINE)
+    pieces[(0, 3)] = (RED, BOMB)
+    pieces[(0, 4)] = (RED, COLONEL)
+    # row 1: 5 子
     pieces[(1, 0)] = (RED, BOMB)
     pieces[(1, 1)] = (RED, COLONEL)
-    pieces[(1, 3)] = (RED, REGIMENT)
-    pieces[(1, 6)] = (RED, REGIMENT)
-    # row 2: 5 子
+    pieces[(1, 2)] = (RED, COMMANDER)
+    pieces[(1, 3)] = (RED, BRIGADE)
+    pieces[(1, 4)] = (RED, BRIGADE)
+    # row 2: 3 子（行营 (2,1)(2,3) 不放子）
     pieces[(2, 0)] = (RED, GENERAL)
-    pieces[(2, 1)] = (RED, BATTALION)
-    pieces[(2, 3)] = (RED, COMPANY)
-    pieces[(2, 5)] = (RED, BATTALION)
-    pieces[(2, 6)] = (RED, GENERAL)
-    # row 3: 4 子（行营 (3,3) 不放子）
-    pieces[(3, 0)] = (RED, BRIGADE)
+    pieces[(2, 2)] = (RED, REGIMENT)
+    pieces[(2, 4)] = (RED, GENERAL)
+    # row 3: 4 子（行营 (3,2) 不放子）
+    pieces[(3, 0)] = (RED, BATTALION)
     pieces[(3, 1)] = (RED, COMPANY)
-    pieces[(3, 5)] = (RED, COMPANY)
-    pieces[(3, 6)] = (RED, BRIGADE)
-    # row 4: 4 子（行营 (4,2)(4,4) 不放子）
+    pieces[(3, 3)] = (RED, REGIMENT)
+    pieces[(3, 4)] = (RED, BATTALION)
+    # row 4: 3 子（行营 (4,1)(4,3) 不放子）
     pieces[(4, 0)] = (RED, ENGINEER)
-    pieces[(4, 1)] = (RED, PLATOON)
-    pieces[(4, 3)] = (RED, PLATOON)
-    pieces[(4, 6)] = (RED, ENGINEER)
-    # row 5: 3 子（铁路前线）
+    pieces[(4, 2)] = (RED, PLATOON)
+    pieces[(4, 4)] = (RED, ENGINEER)
+    # row 5: 5 子（铁路前线）
     pieces[(5, 0)] = (RED, PLATOON)
-    pieces[(5, 3)] = (RED, ENGINEER)
-    pieces[(5, 6)] = (RED, PLATOON)
-    # 合计: 5+4+5+4+4+3 = 25 ✓
+    pieces[(5, 1)] = (RED, COMPANY)
+    pieces[(5, 2)] = (RED, ENGINEER)
+    pieces[(5, 3)] = (RED, COMPANY)
+    pieces[(5, 4)] = (RED, PLATOON)
+    # 合计: 5+5+3+4+3+5 = 25 ✓
 
     # ---- 蓝方（rows 6-11，镜像红方）----
-    # row 6: 3 子
     pieces[(6, 0)] = (BLUE, PLATOON)
-    pieces[(6, 3)] = (BLUE, ENGINEER)
-    pieces[(6, 6)] = (BLUE, PLATOON)
-    # row 7: 4 子（行营 (7,2)(7,4) 不放子）
+    pieces[(6, 1)] = (BLUE, COMPANY)
+    pieces[(6, 2)] = (BLUE, ENGINEER)
+    pieces[(6, 3)] = (BLUE, COMPANY)
+    pieces[(6, 4)] = (BLUE, PLATOON)
     pieces[(7, 0)] = (BLUE, ENGINEER)
-    pieces[(7, 1)] = (BLUE, PLATOON)
-    pieces[(7, 3)] = (BLUE, PLATOON)
-    pieces[(7, 6)] = (BLUE, ENGINEER)
-    # row 8: 4 子（行营 (8,3) 不放子）
-    pieces[(8, 0)] = (BLUE, BRIGADE)
+    pieces[(7, 2)] = (BLUE, PLATOON)
+    pieces[(7, 4)] = (BLUE, ENGINEER)
+    pieces[(8, 0)] = (BLUE, BATTALION)
     pieces[(8, 1)] = (BLUE, COMPANY)
-    pieces[(8, 5)] = (BLUE, COMPANY)
-    pieces[(8, 6)] = (BLUE, BRIGADE)
-    # row 9: 5 子
+    pieces[(8, 3)] = (BLUE, REGIMENT)
+    pieces[(8, 4)] = (BLUE, BATTALION)
     pieces[(9, 0)] = (BLUE, GENERAL)
-    pieces[(9, 1)] = (BLUE, BATTALION)
-    pieces[(9, 3)] = (BLUE, COMPANY)
-    pieces[(9, 5)] = (BLUE, BATTALION)
-    pieces[(9, 6)] = (BLUE, GENERAL)
-    # row 10: 4 子（行营 (10,2)(10,4) 不放子）
+    pieces[(9, 2)] = (BLUE, REGIMENT)
+    pieces[(9, 4)] = (BLUE, GENERAL)
     pieces[(10, 0)] = (BLUE, BOMB)
     pieces[(10, 1)] = (BLUE, COLONEL)
-    pieces[(10, 3)] = (BLUE, REGIMENT)
-    pieces[(10, 6)] = (BLUE, REGIMENT)
-    # row 11: 5 子（含大本营）
+    pieces[(10, 2)] = (BLUE, COMMANDER)
+    pieces[(10, 3)] = (BLUE, BRIGADE)
+    pieces[(10, 4)] = (BLUE, BRIGADE)
     pieces[(11, 0)] = (BLUE, COLONEL)
-    pieces[(11, 1)] = (BLUE, MINE)
-    pieces[(11, 3)] = (BLUE, MINE)
-    pieces[(11, 5)] = (BLUE, FLAG)
-    pieces[(11, 6)] = (BLUE, MINE)
-    # 合计: 3+4+4+5+4+5 = 25 ✓
+    pieces[(11, 1)] = (BLUE, BOMB)
+    pieces[(11, 2)] = (BLUE, MINE)
+    pieces[(11, 3)] = (BLUE, FLAG)
+    pieces[(11, 4)] = (BLUE, MINE)
+    # 合计: 5+3+4+3+5+5 = 25 ✓
     return pieces
 
 
@@ -211,13 +167,7 @@ INITIAL_PIECES = _build_initial()
 # ==================================================================
 
 class JunqiLogic:
-    """军棋游戏逻辑（经典棋盘）
-
-    棋盘 7 列 × 6 行/方，共 12 行。
-    Col0/Col3/Col6 为纵向铁路通道，贯穿双方全域。
-    山界在 Col1-Col2、Col4-Col5 之间（Col0/3/6 为山口）。
-    铁路线 U 形 + 纵向通道，工兵可拐弯。
-    """
+    """军棋游戏逻辑（经典 12×5 棋盘，无山地）"""
 
     def __init__(self):
         self._snapshots = deque(maxlen=400)
@@ -259,33 +209,20 @@ class JunqiLogic:
         return (r, c) in HEADQUARTERS
 
     def is_railroad(self, r, c):
-        """是否为铁路线（纵向通道 + 横线）"""
         return c in RAILROAD_COLS or r in RAILROAD_ROWS
 
     def is_protected(self, r, c):
         return self.is_camp(r, c)
 
-    def _crosses_boundary(self, r1, r2):
-        """是否跨越山界（row 5 ↔ row 6）"""
-        return (r1, r2) in BOUNDARY_ROWS
-
-    def _blocked_by_mountain(self, fr, fc, tr, tc):
-        """山界阻挡判定：Col0/3/6 为山口不阻挡，其余列阻挡"""
-        if not self._crosses_boundary(fr, tr):
-            return False
-        return fc not in MOUNTAIN_PASSES
-
     # ---- 走法生成 ----
 
     def _normal_moves(self, r, c, piece):
-        """公路线单步移动"""
+        """公路线单步移动（无山地阻挡）"""
         side, ptype = piece
         moves = []
         for dr, dc in DIRS4:
             nr, nc = r + dr, c + dc
             if not self.in_board(nr, nc):
-                continue
-            if self._blocked_by_mountain(r, c, nr, nc):
                 continue
             if self._can_enter(side, nr, nc):
                 moves.append((nr, nc))
@@ -306,8 +243,6 @@ class JunqiLogic:
         for dr, dc in DIRS4:
             nr, nc = r + dr, c + dc
             while self.in_board(nr, nc) and self.is_railroad(nr, nc):
-                if self._blocked_by_mountain(r, c, nr, nc):
-                    break
                 target = self.board[nr][nc]
                 if target is None:
                     moves.append((nr, nc))
@@ -321,15 +256,13 @@ class JunqiLogic:
         return moves
 
     def _engineer_railroad(self, r, c, side):
-        """工兵铁路 BFS（可拐弯，可穿山口）"""
+        """工兵铁路 BFS（可拐弯）"""
         visited = {(r, c)}
         queue = deque()
         results = []
         for dr, dc in DIRS4:
             nr, nc = r + dr, c + dc
             if not self.in_board(nr, nc) or not self.is_railroad(nr, nc):
-                continue
-            if self._blocked_by_mountain(r, c, nr, nc):
                 continue
             target = self.board[nr][nc]
             if target is None:
@@ -345,8 +278,6 @@ class JunqiLogic:
                 if not self.in_board(nr, nc) or (nr, nc) in visited:
                     continue
                 if not self.is_railroad(nr, nc):
-                    continue
-                if self._blocked_by_mountain(cr, cc, nr, nc):
                     continue
                 target = self.board[nr][nc]
                 if target is None:
@@ -612,24 +543,40 @@ class JunqiAI:
 
 
 # ==================================================================
-#  UI 常量
+#  UI 常量（模仿 junqi.xunzhiyi.com 风格）
 # ==================================================================
 
-CELL = 56
+CELL_W = 90   # 单元格宽度
+CELL_H = 52   # 单元格高度（扁平化）
 MARGIN = 32
-BOARD_W = MARGIN + COLS * CELL + MARGIN
-BOARD_H = MARGIN + ROWS * CELL + MARGIN + 24
-PIECE_R = 22
+GAP = 20      # 前线间隔
+BOARD_W = MARGIN + COLS * CELL_W + MARGIN
+BOARD_H = MARGIN + 6 * CELL_H + GAP + 6 * CELL_H + MARGIN + 28
 
-CLR_BOARD = "#DEB887"
-CLR_MOUNTAIN = "#6B8E6B"
-CLR_CAMP = "#F5DEB3"
-CLR_HQ = "#E8C87A"
-CLR_GRID = "#5D4037"
-CLR_RAILROAD = "#A0522D"
+# 棋子尺寸（长方形）
+PIECE_W = 78
+PIECE_H = 44
+PIECE_CORNER = 8  # 圆角半径（已停用，保留兼容）
 
-RED_FILL, RED_EDGE = "#C0392B", "#922B21"
-BLUE_FILL, BLUE_EDGE = "#2471A3", "#154360"
+# 配色方案（模仿网页）
+CLR_BOARD = "#DEB887"          # 暖米色棋盘背景
+CLR_RAILROAD = "#6b5b4f"       # 深棕铁路线
+CLR_GRID = "#8b7355"           # 棕褐公路线
+CLR_CAMP_FILL = "#D4B896"      # 行营填充
+CLR_CAMP_EDGE = "#8b7355"      # 行营描边
+CLR_HQ_FILL = "#DEB887"        # 大本营填充
+CLR_HQ_EDGE = "#8b7355"        # 大本营描边
+CLR_FRONTLINE = "#a08060"      # 前线文字
+
+RED_FILL, RED_EDGE = "#c0392b", "#922B21"
+BLUE_FILL, BLUE_EDGE = "#2c3e50", "#1a252f"
+CLR_UNFLIPPED = "#5c4033"      # 未翻开棋子
+CLR_UNFLIPPED_EDGE = "#4a3328"
+CLR_UNFLIPPED_TEXT = "#E6B422" # 未翻开文字（金黄）
+CLR_SELECTED = "#4a90e2"       # 选中边框（亮蓝）
+CLR_HINT_MOVE = "#8FBC8F"      # 可走提示（绿）
+CLR_HINT_ATTACK = "#C0392B"    # 可吃提示（红）
+CLR_LAST_MOVE = "#E67E22"      # 最后走子标记
 
 
 # ==================================================================
@@ -637,7 +584,7 @@ BLUE_FILL, BLUE_EDGE = "#2471A3", "#154360"
 # ==================================================================
 
 class JunqiUI(PDFToolBase):
-    """军棋游戏界面"""
+    """军棋游戏界面（模仿 junqi.xunzhiyi.com 风格）"""
 
     def __init__(self, root):
         super().__init__(root)
@@ -657,9 +604,10 @@ class JunqiUI(PDFToolBase):
         self.root.title("军棋游戏")
         self.root.resizable(False, False)
         ff = self.current_font[0]
-        main_frame = ttk.Frame(self.root, padding="10")
+        main_frame = ttk.Frame(self.root, padding="8")
         main_frame.pack(fill=tk.BOTH, expand=True)
 
+        # 控制栏
         row1 = ttk.Frame(main_frame)
         row1.pack(fill=tk.X, pady=(0, 4))
         ttk.Label(row1, text="模式:", font=(ff, 10)).pack(side=tk.LEFT)
@@ -674,49 +622,60 @@ class JunqiUI(PDFToolBase):
                                       values=["red", "blue"], state="readonly", font=(ff, 10))
         self.color_box.pack(side=tk.LEFT, padx=(4, 12))
         self.color_box.bind("<<ComboboxSelected>>", lambda e: self.new_game())
-        self.dark_var = tk.BooleanVar(value=False)
+        self.dark_var = tk.BooleanVar(value=True)  # 默认暗棋
         ttk.Checkbutton(row1, text="暗棋模式", variable=self.dark_var,
                         command=self.new_game, style='Custom.TCheckbutton').pack(side=tk.LEFT, padx=(0, 12))
         ttk.Button(row1, text="悔棋", command=self.on_undo, style='Custom.TButton').pack(side=tk.LEFT, padx=(0, 6))
         ttk.Button(row1, text="重新开始", command=self.new_game, style='Custom.TButton').pack(side=tk.LEFT)
 
+        # 状态栏
         sf = ttk.Frame(main_frame)
         sf.pack(fill=tk.X, pady=(0, 4))
         self.status_var = tk.StringVar(value="")
-        ttk.Label(sf, textvariable=self.status_var, font=(ff, 10), foreground="#404040").pack(side=tk.LEFT)
+        self.status_label = ttk.Label(sf, textvariable=self.status_var, font=(ff, 10), foreground="#404040")
+        self.status_label.pack(side=tk.LEFT)
 
+        # 棋盘画布
         self.canvas = tk.Canvas(main_frame, width=BOARD_W, height=BOARD_H,
                                 bg=CLR_BOARD, highlightthickness=1, highlightbackground="#8B7355")
         self.canvas.pack()
         self.canvas.bind("<Button-1>", self.on_click)
+
         style = ttk.Style()
         style.configure('Custom.TButton', font=(ff, 10))
         style.configure('Custom.TRadiobutton', font=(ff, 10))
         style.configure('Custom.TCheckbutton', font=(ff, 10))
 
     def cell_center(self, r, c):
-        x = MARGIN + c * CELL + CELL // 2
-        gap = 24
+        x = MARGIN + c * CELL_W + CELL_W // 2
         if r <= 5:
-            y = MARGIN + r * CELL + CELL // 2
+            y = MARGIN + r * CELL_H + CELL_H // 2
         else:
-            y = MARGIN + 6 * CELL + gap + (r - 6) * CELL + CELL // 2
+            y = MARGIN + 6 * CELL_H + GAP + (r - 6) * CELL_H + CELL_H // 2
+        return x, y
+
+    def cell_top_left(self, r, c):
+        """返回格子左上角坐标"""
+        x = MARGIN + c * CELL_W
+        if r <= 5:
+            y = MARGIN + r * CELL_H
+        else:
+            y = MARGIN + 6 * CELL_H + GAP + (r - 6) * CELL_H
         return x, y
 
     def px_to_cell(self, x, y):
-        c = (x - MARGIN) // CELL
+        c = (x - MARGIN) // CELL_W
         if c < 0 or c >= COLS:
             return None
-        gap = 24
         y0 = y - MARGIN
         if y0 < 0:
             return None
-        if y0 < 6 * CELL:
-            r = y0 // CELL
-        elif y0 < 6 * CELL + gap:
+        if y0 < 6 * CELL_H:
+            r = y0 // CELL_H
+        elif y0 < 6 * CELL_H + GAP:
             return None
-        elif y0 < 6 * CELL + gap + 6 * CELL:
-            r = 6 + (y0 - 6 * CELL - gap) // CELL
+        elif y0 < 6 * CELL_H + GAP + 6 * CELL_H:
+            r = 6 + (y0 - 6 * CELL_H - GAP) // CELL_H
         else:
             return None
         if 0 <= r < ROWS and 0 <= c < COLS:
@@ -841,85 +800,118 @@ class JunqiUI(PDFToolBase):
 
     def draw(self):
         self.canvas.delete("all")
-        self.draw_terrain()
-        self.draw_grid()
         self.draw_railroad()
+        self.draw_grid()
+        self.draw_camp_connections()
+        self.draw_terrain()
+        self.draw_frontline()
         self.draw_pieces()
         self.draw_selection()
         self.draw_last_move()
 
-    def _rect(self, r, c, **kw):
-        x0 = MARGIN + c * CELL
-        y0 = MARGIN + r * CELL if r <= 5 else MARGIN + 6 * CELL + 24 + (r - 6) * CELL
-        return self.canvas.create_rectangle(x0, y0, x0 + CELL, y0 + CELL, **kw)
+    def _round_rect(self, x0, y0, x1, y1, r, **kw):
+        """绘制圆角矩形（八边形近似 + smooth）"""
+        pts = [
+            x0 + r, y0,     x1 - r, y0,
+            x1,     y0 + r, x1,     y1 - r,
+            x1 - r, y1,     x0 + r, y1,
+            x0,     y1 - r, x0,     y0 + r,
+        ]
+        return self.canvas.create_polygon(pts, smooth=True, **kw)
+
+    def draw_railroad(self):
+        """绘制铁路线（粗线）"""
+        lw = 5
+        # 横向铁路
+        for r in RAILROAD_ROWS:
+            x0 = MARGIN
+            x1 = MARGIN + COLS * CELL_W
+            if r <= 5:
+                y = MARGIN + r * CELL_H + CELL_H // 2
+            else:
+                y = MARGIN + 6 * CELL_H + GAP + (r - 6) * CELL_H + CELL_H // 2
+            self.canvas.create_line(x0, y, x1, y, fill=CLR_RAILROAD, width=lw, capstyle=tk.ROUND)
+        # 纵向铁路通道
+        for c in RAILROAD_COLS:
+            x = MARGIN + c * CELL_W + CELL_W // 2
+            # 上半区
+            self.canvas.create_line(x, MARGIN, x, MARGIN + 6 * CELL_H,
+                                    fill=CLR_RAILROAD, width=lw, capstyle=tk.ROUND)
+            # 下半区
+            self.canvas.create_line(x, MARGIN + 6 * CELL_H + GAP,
+                                    x, MARGIN + 6 * CELL_H + GAP + 6 * CELL_H,
+                                    fill=CLR_RAILROAD, width=lw, capstyle=tk.ROUND)
+            # 中线列（Col2）跨越前线
+            if c == 2:
+                self.canvas.create_line(x, MARGIN + 6 * CELL_H,
+                                        x, MARGIN + 6 * CELL_H + GAP,
+                                        fill=CLR_RAILROAD, width=lw, capstyle=tk.ROUND)
+
+    def draw_grid(self):
+        """绘制公路线（细线）"""
+        lw = 1.5
+        # 横线
+        for r in range(ROWS + 1):
+            if r == 6:
+                continue
+            if r <= 5:
+                y = MARGIN + r * CELL_H
+            else:
+                y = MARGIN + 6 * CELL_H + GAP + (r - 6) * CELL_H
+            self.canvas.create_line(MARGIN, y, MARGIN + COLS * CELL_W, y, fill=CLR_GRID, width=lw)
+        # 前线边界
+        my_top = MARGIN + 6 * CELL_H
+        my_bot = my_top + GAP
+        self.canvas.create_line(MARGIN, my_top, MARGIN + COLS * CELL_W, my_top, fill=CLR_GRID, width=2)
+        self.canvas.create_line(MARGIN, my_bot, MARGIN + COLS * CELL_W, my_bot, fill=CLR_GRID, width=2)
+        # 竖线
+        for c in range(COLS + 1):
+            x = MARGIN + c * CELL_W
+            self.canvas.create_line(x, MARGIN, x, MARGIN + 6 * CELL_H, fill=CLR_GRID, width=lw)
+            self.canvas.create_line(x, MARGIN + 6 * CELL_H + GAP,
+                                    x, MARGIN + 6 * CELL_H + GAP + 6 * CELL_H, fill=CLR_GRID, width=lw)
+
+    def draw_camp_connections(self):
+        """绘制行营对角连接线（X 形）"""
+        lw = 1.5
+        for (r1, c1), (r2, c2) in CAMP_CONNECTIONS:
+            x1, y1 = self.cell_center(r1, c1)
+            x2, y2 = self.cell_center(r2, c2)
+            self.canvas.create_line(x1, y1, x2, y2, fill=CLR_GRID, width=lw)
 
     def draw_terrain(self):
+        """绘制行营和大本营标记"""
+        # 行营：圆形标记
+        camp_r = 14
         for (r, c) in CAMPS:
-            self._rect(r, c, fill=CLR_CAMP, outline="")
+            x, y = self.cell_center(r, c)
+            self.canvas.create_oval(x - camp_r, y - camp_r, x + camp_r, y + camp_r,
+                                    fill=CLR_CAMP_FILL, outline=CLR_CAMP_EDGE, width=1.5)
+        # 大本营：小矩形标记
+        hq_w, hq_h = 28, 18
         for (r, c) in HEADQUARTERS:
-            self._rect(r, c, fill=CLR_HQ, outline="")
-        # 山界间隔带（只在 Col1-2、Col4-5 区域画山地）
-        gap = 24
-        my = MARGIN + 6 * CELL
-        # 左侧山地 Col1-2
-        self.canvas.create_rectangle(MARGIN + 1 * CELL, my,
-                                     MARGIN + 3 * CELL, my + gap,
-                                     fill=CLR_MOUNTAIN, outline="")
-        # 右侧山地 Col4-5
-        self.canvas.create_rectangle(MARGIN + 4 * CELL, my,
-                                     MARGIN + 6 * CELL, my + gap,
-                                     fill=CLR_MOUNTAIN, outline="")
-        # 山口标记 Col0, Col3, Col6
-        for pc in sorted(MOUNTAIN_PASSES):
-            cx = MARGIN + pc * CELL + CELL // 2
-            self.canvas.create_text(cx, my + gap // 2, text="▲",
-                                    fill="#FFFFFF", font=(self.current_font[0], 10, "bold"))
-        # 山地文字
-        for col_start, col_end, label in [(1, 3, "山"), (4, 6, "地")]:
-            cx = MARGIN + (col_start + col_end) * CELL // 2
-            self.canvas.create_text(cx, my + gap // 2, text=label,
-                                    fill="#FFFFFF", font=(self.current_font[0], 11, "bold"))
-        # 行营/大本营标记
+            x, y = self.cell_center(r, c)
+            self.canvas.create_rectangle(x - hq_w // 2, y - hq_h // 2,
+                                         x + hq_w // 2, y + hq_h // 2,
+                                         fill=CLR_HQ_FILL, outline=CLR_HQ_EDGE, width=1.5)
+        # 空行营/大本营文字标记
         for (r, c) in CAMPS:
             if self.game.board[r][c] is None:
                 x, y = self.cell_center(r, c)
                 self.canvas.create_text(x, y, text="营", fill="#B8860B",
-                                        font=(self.current_font[0], 11))
+                                        font=(self.current_font[0], 9))
         for (r, c) in HEADQUARTERS:
             if self.game.board[r][c] is None:
                 x, y = self.cell_center(r, c)
                 self.canvas.create_text(x, y, text="本", fill="#8B6914",
-                                        font=(self.current_font[0], 11, "bold"))
+                                        font=(self.current_font[0], 9, "bold"))
 
-    def draw_grid(self):
-        for r in range(ROWS + 1):
-            if r == 6:
-                continue
-            y = MARGIN + r * CELL if r <= 5 else MARGIN + 6 * CELL + 24 + (r - 6) * CELL
-            self.canvas.create_line(MARGIN, y, MARGIN + COLS * CELL, y, fill=CLR_GRID)
-        my_top = MARGIN + 6 * CELL
-        my_bot = my_top + 24
-        self.canvas.create_line(MARGIN, my_top, MARGIN + COLS * CELL, my_top, fill=CLR_GRID, width=2)
-        self.canvas.create_line(MARGIN, my_bot, MARGIN + COLS * CELL, my_bot, fill=CLR_GRID, width=2)
-        for c in range(COLS + 1):
-            x = MARGIN + c * CELL
-            self.canvas.create_line(x, MARGIN, x, MARGIN + 6 * CELL, fill=CLR_GRID)
-            self.canvas.create_line(x, MARGIN + 6 * CELL + 24,
-                                    x, MARGIN + 6 * CELL + 24 + 6 * CELL, fill=CLR_GRID)
-
-    def draw_railroad(self):
-        lw = 3
-        # 横向铁路线
-        for r in RAILROAD_ROWS:
-            y = MARGIN + r * CELL if r <= 5 else MARGIN + 6 * CELL + 24 + (r - 6) * CELL
-            self.canvas.create_line(MARGIN, y, MARGIN + COLS * CELL, y, fill=CLR_RAILROAD, width=lw)
-            self.canvas.create_line(MARGIN, y + CELL, MARGIN + COLS * CELL, y + CELL, fill=CLR_RAILROAD, width=lw)
-        # 纵向铁路通道
-        for c in RAILROAD_COLS:
-            x = MARGIN + c * CELL
-            self.canvas.create_line(x, MARGIN, x, MARGIN + 6 * CELL, fill=CLR_RAILROAD, width=lw)
-            self.canvas.create_line(x, MARGIN + 6 * CELL + 24,
-                                    x, MARGIN + 6 * CELL + 24 + 6 * CELL, fill=CLR_RAILROAD, width=lw)
+    def draw_frontline(self):
+        """绘制前线文字"""
+        cx = MARGIN + COLS * CELL_W // 2
+        cy = MARGIN + 6 * CELL_H + GAP // 2
+        self.canvas.create_text(cx, cy, text="前  线", fill=CLR_FRONTLINE,
+                                font=(self.current_font[0], 13, "bold"))
 
     def draw_pieces(self):
         for r in range(ROWS):
@@ -932,7 +924,7 @@ class JunqiUI(PDFToolBase):
                 if self._should_show(r, c, side, ptype):
                     self._draw_face(x, y, side, ptype)
                 else:
-                    self._draw_back(x, y, side)
+                    self._draw_back(x, y)
 
     def _should_show(self, r, c, side, ptype):
         if not self.game.dark_mode:
@@ -944,43 +936,62 @@ class JunqiUI(PDFToolBase):
         return side == self.game.current
 
     def _draw_face(self, x, y, side, ptype):
+        """绘制已翻开棋子（长方形 + 单字楷体）"""
         fill, edge = (RED_FILL, RED_EDGE) if side == RED else (BLUE_FILL, BLUE_EDGE)
-        self.canvas.create_oval(x - PIECE_R, y - PIECE_R, x + PIECE_R, y + PIECE_R,
-                                fill=fill, outline=edge, width=2)
-        self.canvas.create_text(x, y, text=PIECE_NAMES.get(ptype, '?'),
-                                fill="#FFFFFF", font=(self.current_font[0], 12, "bold"))
+        x0, y0 = x - PIECE_W // 2, y - PIECE_H // 2
+        x1, y1 = x + PIECE_W // 2, y + PIECE_H // 2
+        # 阴影
+        self.canvas.create_rectangle(x0 + 2, y0 + 2, x1 + 2, y1 + 2,
+                                     fill="gray30", outline="", stipple="gray25")
+        # 棋子本体
+        self.canvas.create_rectangle(x0, y0, x1, y1, fill=fill, outline=edge, width=2)
+        # 文字
+        char = PIECE_CHARS.get(ptype, '?')
+        self.canvas.create_text(x, y + 1, text=char, fill="#FFFFFF",
+                                font=("KaiTi", 16, "bold"))
 
-    def _draw_back(self, x, y, side):
-        fill, edge = (RED_FILL, RED_EDGE) if side == RED else (BLUE_FILL, BLUE_EDGE)
-        self.canvas.create_oval(x - PIECE_R, y - PIECE_R, x + PIECE_R, y + PIECE_R,
-                                fill=fill, outline=edge, width=2)
-        self.canvas.create_text(x, y, text="?", fill="#FFFFFF",
-                                font=(self.current_font[0], 14, "bold"))
+    def _draw_back(self, x, y):
+        """绘制未翻开棋子（深棕色 + 金色问号）"""
+        x0, y0 = x - PIECE_W // 2, y - PIECE_H // 2
+        x1, y1 = x + PIECE_W // 2, y + PIECE_H // 2
+        # 阴影
+        self.canvas.create_rectangle(x0 + 2, y0 + 2, x1 + 2, y1 + 2,
+                                     fill="gray30", outline="", stipple="gray25")
+        # 棋子本体
+        self.canvas.create_rectangle(x0, y0, x1, y1,
+                                     fill=CLR_UNFLIPPED, outline=CLR_UNFLIPPED_EDGE, width=2)
+        # 问号
+        self.canvas.create_text(x, y + 1, text="?", fill=CLR_UNFLIPPED_TEXT,
+                                font=("KaiTi", 18, "bold"))
 
     def draw_selection(self):
+        """绘制选中高亮和走法提示"""
         if self.selected:
             r, c = self.selected
             x, y = self.cell_center(r, c)
-            self.canvas.create_oval(x - PIECE_R - 3, y - PIECE_R - 3,
-                                    x + PIECE_R + 3, y + PIECE_R + 3,
-                                    outline="#F1C40F", width=3)
+            x0, y0 = x - PIECE_W // 2 - 3, y - PIECE_H // 2 - 3
+            x1, y1 = x + PIECE_W // 2 + 3, y + PIECE_H // 2 + 3
+            self.canvas.create_rectangle(x0, y0, x1, y1,
+                                         outline=CLR_SELECTED, width=3)
+        # 走法提示点
         for (r, c) in self.hint_moves:
             x, y = self.cell_center(r, c)
             if self.game.board[r][c] is not None:
-                self.canvas.create_oval(x - PIECE_R - 2, y - PIECE_R - 2,
-                                        x + PIECE_R + 2, y + PIECE_R + 2,
-                                        outline="#E74C3C", width=3)
+                # 可吃：红色圆点
+                self.canvas.create_oval(x - 7, y - 7, x + 7, y + 7,
+                                        fill=CLR_HINT_ATTACK, outline="", stipple="gray50")
             else:
-                self.canvas.create_oval(x - 6, y - 6, x + 6, y + 6, fill="#27AE60", outline="")
+                # 可走：绿色圆点
+                self.canvas.create_oval(x - 6, y - 6, x + 6, y + 6,
+                                        fill=CLR_HINT_MOVE, outline="")
 
     def draw_last_move(self):
         if not self.game.last_move:
             return
         for (r, c) in self.game.last_move:
-            x0 = MARGIN + c * CELL
-            y0 = MARGIN + r * CELL if r <= 5 else MARGIN + 6 * CELL + 24 + (r - 6) * CELL
-            self.canvas.create_rectangle(x0 + 2, y0 + 2, x0 + CELL - 2, y0 + CELL - 2,
-                                         outline="#E67E22", width=2)
+            x0, y0 = self.cell_top_left(r, c)
+            self.canvas.create_rectangle(x0 + 2, y0 + 2, x0 + CELL_W - 2, y0 + CELL_H - 2,
+                                         outline=CLR_LAST_MOVE, width=2)
 
 
 if __name__ == "__main__":

@@ -1,4 +1,4 @@
-﻿# 禁止生成 .pyc 文件
+# 禁止生成 .pyc 文件
 import sys
 sys.dont_write_bytecode = True
 
@@ -64,7 +64,8 @@ def run_startup_preflight():
             raise RuntimeError("公共基类未成功加载字体")
 
         font_family = current_font[0]
-        return True, font_family
+        icon_path = getattr(base, 'icon_path', None)
+        return font_family, icon_path
     except Exception as exc:
         if root.winfo_exists():
             root.destroy()
@@ -74,10 +75,7 @@ def run_startup_preflight():
             root.destroy()
 
 
-STARTUP_OK, APP_FONT_FAMILY = run_startup_preflight()
-if not STARTUP_OK:
-    raise RuntimeError("启动前置检查失败：项目自带字体无法使用")
-
+APP_FONT_FAMILY, APP_ICON_PATH = run_startup_preflight()
 # 字形混排器：常用字优先用项目常用库 Regular，Regular 没有的生僻字回退到项目生僻库 L3
 # （两套均为项目自带字体，非系统字体回退，不违反字体规范）
 FONT_MIXER = BASE_MODULE.PdfTextFontMixer()
@@ -120,12 +118,11 @@ class PDFWatermarkApp:
         page.window.center()
         page.padding = 16
         page.theme_mode = ft.ThemeMode.LIGHT
-
-        # 设置窗口图标
-        icon_path = get_project_root() / 'Image' / 'icon.ico'
-        if icon_path.exists():
-            page.window.icon = str(icon_path)
-
+        # 全局主题：统一字体族，避免逐控件重复指定 font_family
+        page.theme = ft.Theme(font_family=self.font_family)
+        # 窗口图标由基类暴露的 APP_ICON_PATH 提供，不再本地解析
+        if APP_ICON_PATH:
+            page.window.icon = APP_ICON_PATH
         # 文件选择 / 保存对话框
         self.file_picker = ft.FilePicker(on_result=self.on_file_picked)
         self.save_picker = ft.FilePicker(on_result=self.on_save_picked)
@@ -136,11 +133,9 @@ class PDFWatermarkApp:
             "未选择文件",
             size=13,
             color=ft.Colors.BLUE_GREY_500,
-            font_family=self.font_family,
             expand=True,
             no_wrap=True,
-            overflow=ft.TextOverflow.ELLIPSIS,
-        )
+            overflow=ft.TextOverflow.ELLIPSIS)
         file_card = self._make_card(
             "PDF文件",
             ft.Row(
@@ -150,9 +145,7 @@ class PDFWatermarkApp:
                     ft.ElevatedButton("选择文件", icon=ft.Icons.UPLOAD_FILE, on_click=self.select_file),
                 ],
                 vertical_alignment=ft.CrossAxisAlignment.CENTER,
-                spacing=8,
-            ),
-        )
+                spacing=8))
 
         # 水印文字卡片
         self.text_field = ft.TextField(
@@ -161,9 +154,7 @@ class PDFWatermarkApp:
             expand=3,
             border_radius=8,
             content_padding=ft.padding.all(10),
-            text_size=14,
-            text_style=ft.TextStyle(font_family=self.font_family),
-        )
+            text_size=14)
         self.font_size_field = ft.TextField(
             label="字体大小",
             value="36",
@@ -171,22 +162,17 @@ class PDFWatermarkApp:
             border_radius=8,
             content_padding=ft.padding.all(10),
             text_size=14,
-            keyboard_type=ft.KeyboardType.NUMBER,
-            text_style=ft.TextStyle(font_family=self.font_family),
-        )
+            keyboard_type=ft.KeyboardType.NUMBER)
         text_card = self._make_card(
             "水印文字",
-            ft.Row([self.text_field, self.font_size_field], spacing=12),
-        )
+            ft.Row([self.text_field, self.font_size_field], spacing=12))
 
         # 透明度卡片
         self.opacity_value = ft.Text(
             "50%",
             size=13,
             weight=ft.FontWeight.BOLD,
-            color=ft.Colors.BLUE_GREY_700,
-            font_family=self.font_family,
-        )
+            color=ft.Colors.BLUE_GREY_700)
         self.opacity_slider = ft.Slider(
             value=0.5,
             min=0.1,
@@ -195,16 +181,13 @@ class PDFWatermarkApp:
             active_color=ft.Colors.BLUE,
             inactive_color=ft.Colors.GREY_300,
             on_change=self.on_opacity_change,
-            expand=True,
-        )
+            expand=True)
         opacity_card = self._make_card(
             "透明度",
             ft.Row(
                 [self.opacity_slider, self.opacity_value],
                 vertical_alignment=ft.CrossAxisAlignment.CENTER,
-                spacing=12,
-            ),
-        )
+                spacing=12))
 
         # 水印位置卡片
         self.position_group = ft.RadioGroup(
@@ -218,11 +201,9 @@ class PDFWatermarkApp:
                     ft.Radio(value="bottomright", label="右下"),
                 ],
                 spacing=6,
-                wrap=True,
-            ),
-        )
+                wrap=True))
         for radio in self.position_group.content.controls:
-            radio.label_style = ft.TextStyle(font_family=self.font_family, size=14)
+            radio.label_style = ft.TextStyle(size=14)
         position_card = self._make_card("水印位置", self.position_group)
 
         # 进度条与操作按钮
@@ -232,19 +213,17 @@ class PDFWatermarkApp:
             bgcolor=ft.Colors.GREY_200,
             bar_height=6,
             border_radius=4,
-            expand=True,
-        )
-        self.progress_text = ft.Text("", size=12, color=ft.Colors.BLUE_GREY_700, font_family=self.font_family)
+            expand=True)
+        self.progress_text = ft.Text("", size=12, color=ft.Colors.BLUE_GREY_700)
         self.wm_button = ft.ElevatedButton(
             "添加水印",
             icon=ft.Icons.BRUSH,
             on_click=self.add_watermark,
-            height=40,
-        )
+            height=40)
 
         # 底部状态栏
-        self.status_text = ft.Text("就绪", size=13, color=ft.Colors.BLUE_GREY_700, font_family=self.font_family)
-        self.stats_text = ft.Text(size=13, color=ft.Colors.BLUE_GREY_700, font_family=self.font_family)
+        self.status_text = ft.Text("就绪", size=13, color=ft.Colors.BLUE_GREY_700)
+        self.stats_text = ft.Text(size=13, color=ft.Colors.BLUE_GREY_700)
 
         page.add(
             ft.Column(
@@ -253,11 +232,10 @@ class PDFWatermarkApp:
                     ft.Row(
                         [
                             ft.Icon(ft.Icons.BRUSH, size=32, color=ft.Colors.BLUE),
-                            ft.Text("PDF加水印", size=28, weight=ft.FontWeight.BOLD, font_family=self.font_family),
+                            ft.Text("PDF加水印", size=28, weight=ft.FontWeight.BOLD),
                         ],
                         vertical_alignment=ft.CrossAxisAlignment.CENTER,
-                        spacing=10,
-                    ),
+                        spacing=10),
                     ft.Divider(thickness=1, opacity=0.3),
                     file_card,
                     text_card,
@@ -266,26 +244,22 @@ class PDFWatermarkApp:
                     ft.Row(
                         [self.progress, self.progress_text],
                         vertical_alignment=ft.CrossAxisAlignment.CENTER,
-                        spacing=10,
-                    ),
+                        spacing=10),
                     ft.Row([self.wm_button], alignment=ft.MainAxisAlignment.END),
                     # 底部状态栏
                     ft.Container(
                         content=ft.Row(
                             [self.status_text, self.stats_text],
                             alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
-                            vertical_alignment=ft.CrossAxisAlignment.CENTER,
-                        ),
+                            vertical_alignment=ft.CrossAxisAlignment.CENTER),
                         padding=ft.padding.symmetric(vertical=8, horizontal=12),
                         bgcolor=ft.Colors.BLUE_GREY_50,
                         border_radius=8,
-                        border=ft.border.all(1, ft.Colors.GREY_300),
-                    ),
+                        border=ft.border.all(1, ft.Colors.GREY_300)),
                 ],
                 expand=True,
                 spacing=10,
-                scroll=ft.ScrollMode.AUTO,
-            )
+                scroll=ft.ScrollMode.AUTO)
         )
 
     def _make_card(self, title, content):
@@ -297,26 +271,21 @@ class PDFWatermarkApp:
                         title,
                         size=13,
                         weight=ft.FontWeight.BOLD,
-                        color=ft.Colors.BLUE_GREY_700,
-                        font_family=self.font_family,
-                    ),
+                        color=ft.Colors.BLUE_GREY_700),
                     content,
                 ],
-                spacing=8,
-            ),
+                spacing=8),
             padding=ft.padding.all(12),
             border_radius=10,
             bgcolor=ft.Colors.WHITE,
-            border=ft.border.all(1, ft.Colors.GREY_200),
-        )
+            border=ft.border.all(1, ft.Colors.GREY_200))
 
     def select_file(self, e):
         self.file_picker.pick_files(
             dialog_title="选择PDF文件",
             allow_multiple=False,
             file_type=ft.FilePickerFileType.CUSTOM,
-            allowed_extensions=["pdf"],
-        )
+            allowed_extensions=["pdf"])
 
     def on_file_picked(self, e):
         if not e.files:
@@ -420,8 +389,7 @@ class PDFWatermarkApp:
         self.save_picker.save_file(
             dialog_title="保存加水印的PDF",
             file_name=f"{base_name}_水印.pdf",
-            allowed_extensions=["pdf"],
-        )
+            allowed_extensions=["pdf"])
 
     def on_save_picked(self, e):
         if not e.path:
@@ -459,8 +427,7 @@ class PDFWatermarkApp:
         threading.Thread(
             target=self._do_add_watermark,
             args=(pdf, watermark, output_path),
-            daemon=True,
-        ).start()
+            daemon=True).start()
 
     def _do_add_watermark(self, pdf, watermark, output_path):
         """后台线程：为每一页叠加水印并保存（pikepdf C++ 操作释放 GIL）"""
@@ -479,8 +446,7 @@ class PDFWatermarkApp:
             self.show_status("PDF加水印完成")
             self.show_info(
                 "成功",
-                f"PDF加水印完成!\n共处理 {total_pages} 页\n保存到: {output_path}",
-            )
+                f"PDF加水印完成!\n共处理 {total_pages} 页\n保存到: {output_path}")
         except Exception as err:
             self.show_status(f"加水印过程中发生错误: {err}", success=False)
         finally:
@@ -504,19 +470,17 @@ class PDFWatermarkApp:
         """显示状态消息（底部状态栏 + SnackBar）"""
         self.status_text.value = message
         self.page.snack_bar = ft.SnackBar(
-            ft.Text(message, font_family=self.font_family),
+            ft.Text(message),
             bgcolor=ft.Colors.GREEN if success else ft.Colors.RED,
-            open=True,
-        )
+            open=True)
         self.page.update()
 
     def show_info(self, title: str, message: str):
         """显示信息对话框"""
         self.page.dialog = ft.AlertDialog(
-            title=ft.Text(title, font_family=self.font_family),
-            content=ft.Text(message, font_family=self.font_family),
-            actions=[ft.TextButton("关闭", on_click=lambda e: self.close_dialog())],
-        )
+            title=ft.Text(title),
+            content=ft.Text(message),
+            actions=[ft.TextButton("关闭", on_click=lambda e: self.close_dialog())])
         self.page.dialog.open = True
         self.page.update()
 

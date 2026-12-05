@@ -1,4 +1,4 @@
-﻿# 禁止生成 .pyc 文件，避免输出目录被污染
+# 禁止生成 .pyc 文件，避免输出目录被污染
 import sys
 sys.dont_write_bytecode = True
 
@@ -65,7 +65,8 @@ def run_startup_preflight():
             raise RuntimeError("公共基类未成功加载字体")
 
         font_family = current_font[0]
-        return True, font_family
+        icon_path = getattr(base, 'icon_path', None)
+        return font_family, icon_path
     except Exception as exc:
         if root.winfo_exists():
             root.destroy()
@@ -75,11 +76,7 @@ def run_startup_preflight():
             root.destroy()
 
 
-STARTUP_OK, APP_FONT_FAMILY = run_startup_preflight()
-if not STARTUP_OK:
-    raise RuntimeError("启动前置检查失败：项目自带字体无法使用")
-
-
+APP_FONT_FAMILY, APP_ICON_PATH = run_startup_preflight()
 class PDFToWordApp:
     """PDF转Word：选择 PDF -> 选择保存位置 -> pdf2docx 后台多进程转换"""
 
@@ -100,12 +97,11 @@ class PDFToWordApp:
         page.window.center()
         page.padding = 16
         page.theme_mode = ft.ThemeMode.LIGHT
-
-        # 设置窗口图标
-        icon_path = get_project_root() / 'Image' / 'icon.ico'
-        if icon_path.exists():
-            page.window.icon = str(icon_path)
-
+        # 全局主题：统一字体族，避免逐控件重复指定 font_family
+        page.theme = ft.Theme(font_family=self.font_family)
+        # 窗口图标由基类暴露的 APP_ICON_PATH 提供，不再本地解析
+        if APP_ICON_PATH:
+            page.window.icon = APP_ICON_PATH
         # 文件选择 / 保存对话框
         self.file_picker = ft.FilePicker(on_result=self.on_file_picked)
         self.save_picker = ft.FilePicker(on_result=self.on_save_picked)
@@ -116,11 +112,9 @@ class PDFToWordApp:
             "未选择文件",
             size=13,
             color=ft.Colors.BLUE_GREY_500,
-            font_family=self.font_family,
             expand=True,
             no_wrap=True,
-            overflow=ft.TextOverflow.ELLIPSIS,
-        )
+            overflow=ft.TextOverflow.ELLIPSIS)
         file_card = self._make_card(
             "PDF文件",
             ft.Column(
@@ -132,18 +126,13 @@ class PDFToWordApp:
                             ft.ElevatedButton("选择文件", icon=ft.Icons.UPLOAD_FILE, on_click=self.select_file, height=36),
                         ],
                         vertical_alignment=ft.CrossAxisAlignment.CENTER,
-                        spacing=8,
-                    ),
+                        spacing=8),
                     ft.Text(
                         "选择要转换的 PDF 文档，转换后保留文本、图片与表格布局",
                         size=12,
-                        color=ft.Colors.BLUE_GREY_500,
-                        font_family=self.font_family,
-                    ),
+                        color=ft.Colors.BLUE_GREY_500),
                 ],
-                spacing=8,
-            ),
-        )
+                spacing=8))
 
         # 使用说明卡片
         note_card = self._make_card(
@@ -156,23 +145,16 @@ class PDFToWordApp:
                             ft.Text(
                                 "1. 选择 PDF 文件\n2. 点击「转换为Word」并选择保存位置\n3. 转换完成后自动打开所在文件夹",
                                 size=13,
-                                color=ft.Colors.BLUE_GREY_700,
-                                font_family=self.font_family,
-                            ),
+                                color=ft.Colors.BLUE_GREY_700),
                         ],
                         vertical_alignment=ft.CrossAxisAlignment.CENTER,
-                        spacing=8,
-                    ),
+                        spacing=8),
                     ft.Text(
                         "提示：纯扫描/图片型 PDF（无可选文字层）转换结果可能为空白页，请先进行 OCR。",
                         size=12,
-                        color=ft.Colors.ORANGE_900,
-                        font_family=self.font_family,
-                    ),
+                        color=ft.Colors.ORANGE_900),
                 ],
-                spacing=8,
-            ),
-        )
+                spacing=8))
 
         # 进度条与操作按钮
         self.progress = ft.ProgressBar(
@@ -181,19 +163,17 @@ class PDFToWordApp:
             bgcolor=ft.Colors.GREY_200,
             bar_height=6,
             border_radius=4,
-            expand=True,
-        )
-        self.progress_text = ft.Text("", size=12, color=ft.Colors.BLUE_GREY_700, font_family=self.font_family)
+            expand=True)
+        self.progress_text = ft.Text("", size=12, color=ft.Colors.BLUE_GREY_700)
         self.convert_btn = ft.ElevatedButton(
             "转换为Word",
             icon=ft.Icons.TRANSFORM,
             on_click=self.convert_to_word,
-            height=40,
-        )
+            height=40)
 
         # 底部状态栏
-        self.status_text = ft.Text("就绪", size=13, color=ft.Colors.BLUE_GREY_700, font_family=self.font_family)
-        self.stats_text = ft.Text(size=13, color=ft.Colors.BLUE_GREY_700, font_family=self.font_family)
+        self.status_text = ft.Text("就绪", size=13, color=ft.Colors.BLUE_GREY_700)
+        self.stats_text = ft.Text(size=13, color=ft.Colors.BLUE_GREY_700)
 
         page.add(
             ft.Column(
@@ -202,36 +182,31 @@ class PDFToWordApp:
                     ft.Row(
                         [
                             ft.Icon(ft.Icons.DESCRIPTION, size=32, color=ft.Colors.BLUE),
-                            ft.Text("PDF转Word", size=28, weight=ft.FontWeight.BOLD, font_family=self.font_family),
+                            ft.Text("PDF转Word", size=28, weight=ft.FontWeight.BOLD),
                         ],
                         vertical_alignment=ft.CrossAxisAlignment.CENTER,
-                        spacing=10,
-                    ),
+                        spacing=10),
                     ft.Divider(thickness=1, opacity=0.3),
                     file_card,
                     note_card,
                     ft.Row(
                         [self.progress, self.progress_text],
                         vertical_alignment=ft.CrossAxisAlignment.CENTER,
-                        spacing=10,
-                    ),
+                        spacing=10),
                     ft.Row([self.convert_btn], alignment=ft.MainAxisAlignment.END),
                     # 底部状态栏
                     ft.Container(
                         content=ft.Row(
                             [self.status_text, self.stats_text],
                             alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
-                            vertical_alignment=ft.CrossAxisAlignment.CENTER,
-                        ),
+                            vertical_alignment=ft.CrossAxisAlignment.CENTER),
                         padding=ft.padding.symmetric(vertical=8, horizontal=12),
                         bgcolor=ft.Colors.BLUE_GREY_50,
                         border_radius=8,
-                        border=ft.border.all(1, ft.Colors.GREY_300),
-                    ),
+                        border=ft.border.all(1, ft.Colors.GREY_300)),
                 ],
                 expand=True,
-                spacing=10,
-            )
+                spacing=10)
         )
 
     def _make_card(self, title, content):
@@ -243,18 +218,14 @@ class PDFToWordApp:
                         title,
                         size=13,
                         weight=ft.FontWeight.BOLD,
-                        color=ft.Colors.BLUE_GREY_700,
-                        font_family=self.font_family,
-                    ),
+                        color=ft.Colors.BLUE_GREY_700),
                     content,
                 ],
-                spacing=8,
-            ),
+                spacing=8),
             padding=ft.padding.all(12),
             border_radius=10,
             bgcolor=ft.Colors.WHITE,
-            border=ft.border.all(1, ft.Colors.GREY_200),
-        )
+            border=ft.border.all(1, ft.Colors.GREY_200))
 
     # ---------- 文件选择 ----------
     def select_file(self, e):
@@ -264,8 +235,7 @@ class PDFToWordApp:
             dialog_title="选择PDF文件",
             allow_multiple=False,
             file_type=ft.FilePickerFileType.CUSTOM,
-            allowed_extensions=["pdf"],
-        )
+            allowed_extensions=["pdf"])
 
     def on_file_picked(self, e):
         if not e.files:
@@ -313,8 +283,7 @@ class PDFToWordApp:
         self.save_picker.save_file(
             dialog_title="保存Word文档",
             file_name=f"{base_name}.docx",
-            allowed_extensions=["docx"],
-        )
+            allowed_extensions=["docx"])
 
     def on_save_picked(self, e):
         if not e.path:
@@ -334,9 +303,8 @@ class PDFToWordApp:
 
         threading.Thread(
             target=self._do_convert,
-            args=(output_path,),
-            daemon=True,
-        ).start()
+            args=(output_path),
+            daemon=True).start()
 
     def _do_convert(self, output_path):
         """后台线程：pdf2docx 多进程并行转换"""
@@ -409,19 +377,17 @@ class PDFToWordApp:
         """更新状态栏并显示全局提示消息"""
         self.status_text.value = message
         self.page.snack_bar = ft.SnackBar(
-            ft.Text(message, font_family=self.font_family),
+            ft.Text(message),
             bgcolor=ft.Colors.GREEN if success else ft.Colors.RED,
-            open=True,
-        )
+            open=True)
         self.page.update()
 
     def show_info(self, title: str, message: str):
         """显示结果弹窗"""
         self.page.dialog = ft.AlertDialog(
-            title=ft.Text(title, font_family=self.font_family),
-            content=ft.Text(message, font_family=self.font_family),
-            actions=[ft.TextButton("关闭", on_click=lambda e: self.close_dialog())],
-        )
+            title=ft.Text(title),
+            content=ft.Text(message),
+            actions=[ft.TextButton("关闭", on_click=lambda e: self.close_dialog())])
         self.page.dialog.open = True
         self.page.update()
 

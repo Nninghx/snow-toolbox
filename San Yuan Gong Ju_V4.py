@@ -15,7 +15,8 @@ class PathUtils:
     def get_base_dir():
         """返回当前运行环境对应的基础目录。"""
         if getattr(sys, 'frozen', False):
-            return os.path.join(os.path.dirname(sys.executable), '_internal')
+            # 与基类 get_project_root_path() 保持一致，兼容 one-file 及旧版 PyInstaller 布局
+            return sys._MEIPASS
         return os.path.dirname(__file__)
     @staticmethod
     def get_tool_path(category, file_name):
@@ -40,7 +41,9 @@ class PathUtils:
             '归档版本': 'Archive version-V0',
         }
         sub_dir = category_map.get(category)
-        if sub_dir:
+        if category == 'PDF工具' and file_name == 'PDF chāi fēn-V4P.py':
+            py_path = os.path.join(base_dir, 'Official Version - V4', 'PDF tool-V4', file_name)
+        elif sub_dir:
             py_path = os.path.join(base_dir, sub_dir, file_name)
         else:
             py_path = os.path.join(base_dir, file_name)
@@ -74,6 +77,9 @@ def run_startup_flow():
             if prewarm.wait(timeout=6) == 0:
                 # 授权验证通过后，通知当前进程跳过重复检查；不会写入子工具环境变量
                 os.environ['MAIN_APP_AUTHORIZED'] = '1'
+        except subprocess.TimeoutExpired:
+            # 超时后终止残留的授权预检进程，避免与后续授权检查并发运行
+            prewarm.kill()
         except Exception:
             pass
 
@@ -95,16 +101,22 @@ def run_startup_flow():
     if not root.winfo_exists():
         raise RuntimeError("启动前置检查失败：授权或窗口初始化失败")
 
-    current_font = getattr(base, 'current_font', None)
-    if not current_font:
+    # 基类已显式暴露字体族名，直接读取公开属性而非探测内部字段
+    font_family = base.font_family
+    if not font_family:
         raise RuntimeError("启动前置检查失败：项目自带字体不可用")
 
-    font_family = current_font[0]
-    icon_path = str(base._get_project_root() / 'Image' / 'icon.ico')
+    icon_path = base.icon_path
     root.destroy()
     return font_family, icon_path
 
 class ToolLauncher:
+    """主启动器界面。
+
+    注意：本类仅在 __main__ 完成 ``import flet as ft`` 之后实例化，构造函数中对
+    模块级 ``ft`` 的引用为启动性能的有意取舍（--run-tool 路径不加载 Flet），
+    作为模块导入复用时需先自行绑定模块级 ``ft``。
+    """
     def __init__(self, font_family, icon_path):
         if not font_family:
             raise RuntimeError("启动器初始化失败：项目自带字体不可用")
@@ -127,6 +139,10 @@ class ToolLauncher:
                 'PDF元数据': 'PDF yuán shù jù-V4.py',
                 'PDF自动改文件名': 'PDF zì dòng gǎi wén jiàn míng-V4.py',
                 'PDF损坏检测': 'PDF sǔn huài jiǎn cè-V4.py',
+                'PDF提取文本': 'PDF tí qǔ wén běn-V4.py',
+                'PDF页面提取': 'PDF yè miàn tí qǔ-V4.py',
+                'PDF添加页码': 'PDF tiān jiā yè mǎ-V4.py',
+                'PDF页面排序': 'PDF yè miàn pái xù-V4.py',
             },
             '图片工具': {
                 '九宫格分割': 'tú piàn jiǔ gōng gé fēn gē-V3.py',
@@ -136,6 +152,16 @@ class ToolLauncher:
                 '批量裁剪': 'tú piàn pī liàng cái jiǎn-V3.py',
                 '长图滚动视频': 'cháng tú gǔn dòng shì pín-V3.py',
                 '图片卡点视频': 'tú piàn kǎ diǎn shì pín-V4.py',
+                '图片压缩': 'tú piàn yā suō-V3.py',
+                '图片调整大小': 'tú piàn tiáo zhěng dà xiǎo-V3.py',
+                '图片加水印': 'tú piàn jiā shuǐ yìn-V3.py',
+                '图片旋转翻转': 'tú piàn xuán zhuǎn fān zhuǎn-V3.py',
+                '图片颜色调整': 'tú piàn yán sè tiáo zhěng-V3.py',
+                '图片添加文字': 'tú piàn tiān jiā wén zì-V3.py',
+                '图片批量重命名': 'tú piàn pī liàng chóng mìng míng-V3.py',
+                '图片拼接长图': 'tú piàn pīn jiē cháng tú-V3.py',
+                '图片马赛克': 'tú piàn mǎ sài kè-V3.py',
+                '图片灰度化': 'tú piàn huī dù huà-V3.py',
             },
             '音频工具': {
                 '音频提取': 'shì pín yīn pín tí qǔ-V3.py',
@@ -146,6 +172,12 @@ class ToolLauncher:
                 '音频倒放': 'yīn pín dào fàng-V3.py',
                 '音频分割器': 'yīn pín fēn gē-V3.py',
                 '音频变速变调': 'yīn pín biàn sù biàn diào-V3.py',
+                '音频降噪': 'yīn pín jiàng zào-V3.py',
+                '音频淡入淡出': 'yīn pín dàn rù dàn chū-V3.py',
+                '音频归一化': 'yīn pín guī yī huà-V3.py',
+                '音频添加静音': 'yīn pín tiān jiā jìng yīn-V3.py',
+                '音频音量调节': 'yīn pín yīn liàng tiáo jié-V3.py',
+                '音频信息查看': 'yīn pín xìn xī chá kàn-V3.py',
             },
             '视频工具': {
                 '视频格式转换': 'shì pín gé shì zhuǎn huàn-V3.py',
@@ -156,12 +188,26 @@ class ToolLauncher:
                 '视频倍速': 'shì pín bèi sù-V3.py',
                 '视频播放器': 'shì pín bō fàng qì-V3.py',
                 '文字动画视频(测试中)': 'wén zì dòng huà shì pín-V4.py',
+                '视频提取帧': 'shì pín tí qǔ zhèng-V3.py',
+                '视频转GIF': 'shì pín zhuǎn GIF-V3.py',
+                'GIF转视频': 'GIF zhuǎn shì pín-V3.py',
+                '视频添加水印': 'shì pín tiān jiā shuǐ yìn-V3.py',
+                '视频提取音频': 'shì pín tí qǔ yīn pín-V3.py',
+                '视频截图': 'shì pín jié tú-V3.py',
             },
             '文件工具': {
                 '目录树生成器': 'wén jiàn mù lù shù shēng chéng qì-V3.py',
                 '文件时间修改器': 'wén jiàn shí jiān xiū gǎi qì-V3.py',
                 '空文件夹清理': 'kōng wén jiàn jiā qīng lǐ-V3.py',
                 '文件批量分类': 'wén jiàn pī liàng fēn lèi-V3.py',
+                '文件批量重命名': 'wén jiàn pī liàng chóng mìng míng-V3.py',
+                '文件查找重复': 'wén jiàn chá zhǎo chóng fù-V3.py',
+                '文件搜索': 'wén jiàn sōu suǒ-V3.py',
+                '文件编码检测': 'wén jiàn biān mǎ jiǎn cè-V3.py',
+                '文件编码转换': 'wén jiàn biān mǎ zhuǎn huàn-V3.py',
+                '文件MD5校验': 'wén jiàn MD5 jiào yàn-V3.py',
+                '文件夹加密': 'wén jiàn jiā jiā mì-V3.py',
+                '文件空间分析': 'wén jiàn kōng jiān fēn xī-V3.py',
             },
             '其他工具': {
                 '数字小写转大写': 'shù zì xiǎo xiě zhuǎn dà xiě-V3.py',
@@ -171,6 +217,21 @@ class ToolLauncher:
                 '内存压缩管理工具': 'nèi cún yā suō guǎn lǐ-V3.py',
                 'VX群聊消息发送': 'VX qúnliáo xiāoxi fāsòng.py',
                 '密码生成器': 'mì mǎ shēng chéng qì-V3.py',
+                'Base64编码解码': 'Base64 biān mǎ jiě mǎ-V3.py',
+                'URL编码解码': 'URL biān mǎ jiě mǎ-V3.py',
+                'JSON格式化': 'JSON gé shì huà-V3.py',
+                '正则表达式测试': 'zhèng zé biǎo dá shì cè shì-V3.py',
+                '颜色转换器': 'yán sè zhuǎn huàn qì-V3.py',
+                '时间戳转换': 'shí jiān chuō zhuǎn huàn-V3.py',
+                '二维码生成器': 'èr wéi mǎ shēng chéng qì-V3.py',
+                '二维码识别器': 'èr wéi mǎ shí bié qì-V3.py',
+                '文本哈希计算': 'wén běn hā xī jì suàn-V3.py',
+                '字数统计器': 'zì shù tǒng jì qì-V3.py',
+                '文本对比器': 'wén běn duì bǐ qì-V3.py',
+                'HTML实体转换': 'HTML shí tǐ zhuǎn huàn-V3.py',
+                '随机数生成器': 'suí jī shù shēng chéng qì-V3.py',
+                '文本替换工具': 'wén běn tì huàn gōng jù-V3.py',
+                '进制转换器': 'jìn zhì zhuǎn huàn qì-V3.py',
             },
             'B站辅助工具': {
                 '封面与表情包图片批量压缩': 'fēng miàn yǔ biǎo qíng bāo tú piàn yā suō-V3.py',
@@ -178,6 +239,9 @@ class ToolLauncher:
                 '商品链接ID提取': 'shāngpǐn liànjiē ID tíqǔ-V3.py',
                 '本地商品图重命名': 'rename_local_product_images.py',
                 '讯飞配音自动生成': 'xùn fēi pèi yīn shēng chéng qì-V3.py',
+                '视频封面提取': 'shì pín fēng miàn tí qǔ-V3.py',
+                '弹幕下载工具': 'dàn mù xià zǎi gōng jù-V3.py',
+                '视频信息提取': 'shì pín xìn xī tí qǔ-V3.py',
             },
             '计算器工具': {
                 '数学和统计计算器': 'shù xué hé tǒng jì jì suàn qì-V3.py',
@@ -190,9 +254,22 @@ class ToolLauncher:
                 '表面积计算器': 'biǎo miàn jī  jì suàn qì-V3.py',
                 '多边形周长计算器': 'Duobian xing zhouchang.py',
                 '圆周率计算器': 'yuán zhōu lǜ jì suàn qì-V3.py',
+                '日期计算器': 'rì qī jì suàn qì-V3.py',
+                '年龄计算器': 'nián líng jì suàn qì-V3.py',
+                'BMI计算器': 'BMI jì suàn qì-V3.py',
+                '汇率换算器': 'huì lǜ huàn suàn qì-V3.py',
+                '税率计算器': 'shuì lǜ jì suàn qì-V3.py',
+                '科学计算器': 'kē xué jì suàn qì-V3.py',
             },
             '数学工具': {
                 '九头蛇博弈模拟器': 'jiǔ tóu shé bó yì-V4.py',
+                '质数检测器': 'zhì shù jiǎn cè qì-V4.py',
+                '斐波那契计算器': 'Fěibōnàqì jì suàn qì-V4.py',
+                '方程求解器': 'fāng chéng qiú jiě qì-V4.py',
+                '排列组合计算器': 'pái liè zǔ hé jì suàn qì-V4.py',
+                '矩阵运算器': 'jǔ zhèn yùn suàn qì-V4.py',
+                '最大公约数计算器': 'zuì dà gōng yuē shù jì suàn qì-V4.py',
+                '半球切线距离计算器': 'bàn qiú qiē xiàn jù lí jì suàn qì-V4.py',
             },
             '小游戏': {
                 '24点小游戏': '24diǎn yóu xì-V3.py',
@@ -200,7 +277,7 @@ class ToolLauncher:
                 '猜数字小游戏': 'cāishùzì yóuxì-V3.py',
                 '2048': '2048-V3.py',
                 '凹凸拼图游戏': 'āo tū pīn tú yóu xì-V3.py',
-                '扫雷小游戏': 'sǎo léi yóu xì-V3.py',
+                '扫雷': 'sǎo léi yóu xì-V3.py',
                 '贪吃蛇小游戏': 'tān chī shé yóu xì-V3.py',
                 '黑白棋小游戏': 'hēi bái qí yóu xì-V3.py',
                 '象棋小游戏': 'xiàng qí yóu xì-V3.py',
@@ -228,15 +305,50 @@ class ToolLauncher:
                 '别踩白块小游戏': 'bié cǎi bái kuài-V3.py',
                 '迷宫小游戏': 'mí gōng yóu xì-V3.py',
                 '军棋小游戏': 'jūn qí yóu xì-V3.py',
+                '成语接龙小游戏': 'chéng yǔ jiē lóng-V3.py',
+                '推箱子游戏': 'tuī xiāng zi yóu xì-V3.py',
+                '蜘蛛纸牌游戏': 'zhī zhū zhǐ pái yóu xì-V3.py',
+                '弹球游戏': 'tán qiú yóu xì-V3.py',
+                '打字练习游戏': 'dǎ zì liàn xí yóu xì-V3.py',
+                '记忆数字游戏': 'jì yì shù zì yóu xì-V3.py',
+                '猜拳游戏': 'cāi quán yóu xì-V3.py',
+                '接水果游戏': 'jiē shuǐ guǒ yóu xì-V3.py',
+                '颜色匹配游戏': 'yán sè pǐ pèi yóu xì-V3.py',
+                '数字华容道游戏': 'shù zì huá róng dào yóu xì-V3.py',
+                '21点游戏': '21 diǎn yóu xì-V3.py',
+                '太空入侵游戏': 'tài kōng rù qīn yóu xì-V3.py',
+                '吃豆人游戏': 'chī dòu rén yóu xì-V3.py',
+                '拼图游戏': 'pīn tú yóu xì-V3.py',
+                '泡泡龙游戏': 'pào pào lóng yóu xì-V3.py',
+                '赛车游戏': 'sài chē yóu xì-V3.py',
+                '音符连接游戏': 'yīn fú lián jiē yóu xì-V3.py',
+                '打砖块游戏': 'dǎ zhuān kuài yóu xì-V3.py',
+                '扫雷进阶版游戏': 'sǎo léi jìn jiē bǎn yóu xì-V3.py',
+                '猜歌名游戏': 'cāi gē míng yóu xì-V3.py',
+                '数独生成器游戏': 'shù dú shēng chéng qì yóu xì-V3.py',
+                '反应力测试游戏': 'fǎn yìng lì cè shì yóu xì-V3.py',
+                '记忆翻牌进阶游戏': 'jì yì fān pái jìn jiē yóu xì-V3.py',
+                '弹珠台游戏': 'tán zhū tái yóu xì-V3.py',
             },
             '下载工具': {
                 'huggingface模型下载器': 'Hugging Face mó xíng xià zǎi qì-V3.py',
                 'ModelScope 模型下载器': 'ModelScope mó xíng xià zǎi qì-V3.py',
                 '图片下载': 'tú piàn xià zǎi-V3.py',
                 'Hpoi图片批量下载': 'Hpoi 图片批量下载-V3.py',
+                '视频封面下载': 'shì pín fēng miàn xià zǎi-V3.py',
+                '批量URL下载': 'pī liàng URL xià zǎi-V3.py',
+                '网页图片提取': 'wǎng yè tú piàn tí qǔ-V3.py',
             },
             '生活辅助工具': {
                 '路线换乘工具': 'lù xiàn huàn chéng-V3.py',
+                '看池监控工具': 'Kan chizi.py',
+                '池子表格编辑': 'chí zi biǎo gé biān jí.py',
+                '番茄钟工具': 'fān qié zhōng gōng jù-V3.py',
+                '倒计时工具': 'dào jì shí gōng jù-V3.py',
+                '日历工具': 'rì lì gōng jù-V3.py',
+                '记账本工具': 'jì zhàng běn gōng jù-V3.py',
+                '待办清单工具': 'dài bàn qīng dān gōng jù-V3.py',
+                '喝水提醒工具': 'hē shuǐ tí xǐng gōng jù-V3.py',
             },
             '报废淘汰': {
                 '报废-面积计算器': 'miàn jī jì suàn qì-V3.py',
@@ -264,6 +376,7 @@ class ToolLauncher:
             '生活辅助工具': ft.Icons.HEALTH_AND_SAFETY,
             '下载工具': ft.Icons.DOWNLOAD,
             '报废淘汰': ft.Icons.DELETE_OUTLINE,
+            '归档版本': ft.Icons.ARCHIVE,
         }
 
         self.tool_cache = {}
@@ -488,13 +601,12 @@ class ToolLauncher:
         self.stats_text.value = f"可用: {available_tools}/{total_tools}"
 
     def show_status(self, message: str, success: bool = True):
-        """显示状态消息"""
+        """显示状态消息（Flet 0.28+ 需通过 page.open 展示 SnackBar）"""
         self.status_text.value = message
-        self.page.snack_bar = ft.SnackBar(
+        self.page.open(ft.SnackBar(
             ft.Text(message),
             bgcolor=ft.Colors.GREEN if success else ft.Colors.RED,
-            open=True,
-        )
+        ))
         self.page.update()
 
     def on_search_change(self, e):
@@ -531,7 +643,9 @@ class ToolLauncher:
 
             if sys.platform == 'win32':
                 os.startfile(license_path)
-            self.show_status("已打开软件开源协议")
+                self.show_status("已打开软件开源协议")
+            else:
+                self.show_status("当前平台不支持自动打开协议文件", success=False)
         except Exception as e:
             self.show_status(f"打开协议失败：{e}", success=False)
 
@@ -545,20 +659,18 @@ class ToolLauncher:
         return missing_tools
 
     def show_warning(self, message: str):
-        """显示警告对话框"""
-        self.page.dialog = ft.AlertDialog(
+        """显示警告对话框（Flet 0.28+ 需通过 page.open 展示并持有引用以便关闭）"""
+        self._warning_dialog = ft.AlertDialog(
             title=ft.Text("工具缺失"),
             content=ft.Text(message),
             actions=[ft.TextButton("关闭", on_click=lambda e: self.close_dialog())],
         )
-        self.page.dialog.open = True
-        self.page.update()
+        self.page.open(self._warning_dialog)
 
     def close_dialog(self, event=None):
         """关闭对话框"""
-        if self.page.dialog:
-            self.page.dialog.open = False
-            self.page.update()
+        if getattr(self, '_warning_dialog', None):
+            self.page.close(self._warning_dialog)
 
     def check_tool_exists(self, category, file_name):
         """检查工具文件是否可用。打包后检查 .pyc 字节码文件。"""
@@ -609,6 +721,23 @@ if __name__ == "__main__":
         tool_path = PathUtils.get_tool_path(category, file_name)
         if os.path.exists(tool_path):
             import runpy
+            # 未继承主程序授权标记时先执行授权预检，防止绕过 LICENSE 验证直接运行工具
+            if os.environ.get('MAIN_APP_AUTHORIZED') != '1':
+                license_exe = os.path.join(PathUtils.get_base_dir(), 'Core', 'LICENSE.exe')
+                try:
+                    result = subprocess.run(
+                        [license_exe, '--quiet'],
+                        stdin=subprocess.DEVNULL,
+                        stdout=subprocess.DEVNULL,
+                        stderr=subprocess.DEVNULL,
+                        timeout=5,
+                    )
+                    authorized = result.returncode == 0
+                except Exception:
+                    authorized = False
+                if not authorized:
+                    print("授权验证失败，拒绝启动工具")
+                    sys.exit(1)
             os.environ['MAIN_APP_AUTHORIZED'] = '1'
             try:
                 runpy.run_path(tool_path, run_name='__main__')
@@ -628,7 +757,7 @@ if __name__ == "__main__":
 
     try:
         font_family, icon_path = run_startup_flow()
-    except RuntimeError as e:
+    except (RuntimeError, FileNotFoundError, OSError) as e:
         print(f"启动失败：{e}")
         sys.exit(1)
 
