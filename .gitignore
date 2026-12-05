@@ -75,6 +75,7 @@ coverage.xml
 
 # 讯飞配音自动化工具：专用登录目录（含登录态，敏感，勿提交）与运行产物
 Life Assistance-V3/.xf_edge_profile/
+Station B tool-V3/.xf_edge_profile/
 Core/msedgedriver.exe
 _xf_test_out/
 _xf_e2e_test.py
