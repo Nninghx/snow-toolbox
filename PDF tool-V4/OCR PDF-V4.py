@@ -4,6 +4,7 @@ sys.dont_write_bytecode = True
 
 import os
 import shutil
+import subprocess
 import threading
 import importlib.util
 from pathlib import Path
@@ -67,24 +68,76 @@ def run_startup_preflight():
 def check_tesseract():
     """检查 Tesseract OCR 引擎是否可用，返回 (可用, 路径或错误信息)"""
     tesseract_path = shutil.which('tesseract')
-    if tesseract_path:
-        return True, tesseract_path
     # 检查 Windows 常见安装路径
     common_paths = [
         r'C:\Program Files\Tesseract-OCR\tesseract.exe',
         r'C:\Program Files (x86)\Tesseract-OCR\tesseract.exe',
         os.path.expanduser(r'~\AppData\Local\Tesseract-OCR\tesseract.exe'),
     ]
-    for path in common_paths:
-        if os.path.exists(path):
-            return True, path
+    if not tesseract_path:
+        for path in common_paths:
+            if os.path.isfile(path):
+                tesseract_path = path
+                break
+    if not tesseract_path:
+        return False, (
+            "未找到 Tesseract OCR 引擎。\n\n"
+            "请先安装 Tesseract：\n"
+            "1. 访问 https://github.com/UB-Mannheim/tesseract/wiki\n"
+            "2. 下载安装包并安装\n"
+            "3. 安装时勾选需要的语言包（如 Chinese Simplified）\n"
+            "4. 安装后重启本工具"
+        )
+
+    engine_dir = os.path.dirname(tesseract_path)
+    os.environ['PATH'] = engine_dir + os.pathsep + os.environ.get('PATH', '')
+
+    tessdata_dir = os.path.join(engine_dir, 'tessdata')
+    if os.path.isdir(tessdata_dir):
+        os.environ['TESSDATA_PREFIX'] = tessdata_dir
+
+    try:
+        result = subprocess.run(
+            [tesseract_path, '--list-langs'],
+            capture_output=True,
+            text=True,
+            timeout=10,
+            errors='replace',
+        )
+        if result.returncode != 0:
+            raise RuntimeError(result.stderr.strip() or 'Tesseract 无法列出语言包')
+    except Exception as exc:
+        return False, f"Tesseract 引擎无法启动：{exc}"
+
+    return True, tesseract_path
+
+
+def check_ghostscript():
+    """检查 OCRmyPDF 所需的 Ghostscript 引擎。"""
+    for name in ('gs', 'gswin64c', 'gswin32c'):
+        gs_path = shutil.which(name)
+        if gs_path:
+            return True, gs_path
+
+    common_roots = [
+        r'C:\Program Files\gs',
+        r'C:\Program Files (x86)\gs',
+    ]
+    for root in common_roots:
+        if not os.path.isdir(root):
+            continue
+        for current_root, _dirs, files in os.walk(root):
+            for name in ('gswin64c.exe', 'gswin32c.exe', 'gs.exe'):
+                if name in files:
+                    gs_path = os.path.join(current_root, name)
+                    os.environ['PATH'] = current_root + os.pathsep + os.environ.get('PATH', '')
+                    return True, gs_path
+
     return False, (
-        "未找到 Tesseract OCR 引擎。\n\n"
-        "请先安装 Tesseract：\n"
-        "1. 访问 https://github.com/UB-Mannheim/tesseract/wiki\n"
-        "2. 下载安装包并安装\n"
-        "3. 安装时勾选需要的语言包（如 Chinese Simplified）\n"
-        "4. 安装后重启本工具"
+        "未找到 Ghostscript。\n\n"
+        "OCRmyPDF 处理 PDF 时需要 Ghostscript。\n"
+        "请安装 Ghostscript：https://ghostscript.com/releases/gsdnld.html\n"
+        "安装后重启本工具。"
     )
 
 
@@ -128,6 +181,7 @@ class PDFOCRApp:
             page.window.icon = APP_ICON_PATH
         # 检查 Tesseract 可用性
         self.tesseract_ok, self.tesseract_info = check_tesseract()
+        self.ghostscript_ok, self.ghostscript_info = check_ghostscript()
 
         # 文件选择 / 保存对话框
         self.file_picker = ft.FilePicker(on_result=self.on_file_picked)
@@ -175,6 +229,21 @@ class PDFOCRApp:
                 ],
                 spacing=4)
 
+        if self.ghostscript_ok:
+            ghostscript_status = ft.Row(
+                [
+                    ft.Icon(ft.Icons.CHECK_CIRCLE, size=16, color=ft.Colors.GREEN),
+                    ft.Text("Ghostscript 已就绪", size=12, color=ft.Colors.GREEN),
+                ],
+                spacing=4)
+        else:
+            ghostscript_status = ft.Row(
+                [
+                    ft.Icon(ft.Icons.ERROR, size=16, color=ft.Colors.RED),
+                    ft.Text("Ghostscript 未安装", size=12, color=ft.Colors.RED),
+                ],
+                spacing=4)
+
         # OCR 语言选择卡片
         lang_options = list(OCR_LANGUAGES.keys())
         self.lang_dropdown = ft.Dropdown(
@@ -198,6 +267,7 @@ class PDFOCRApp:
             ft.Column(
                 [
                     engine_status,
+                    ghostscript_status,
                     ft.Row(
                         [self.lang_dropdown, self.dpi_field],
                         vertical_alignment=ft.CrossAxisAlignment.CENTER,
@@ -324,6 +394,10 @@ class PDFOCRApp:
             self.show_status("Tesseract 未安装，请先安装", success=False)
             self.show_info("Tesseract 未安装", self.tesseract_info)
             return
+        if not self.ghostscript_ok:
+            self.show_status("Ghostscript 未安装，请先安装", success=False)
+            self.show_info("缺少 Ghostscript", self.ghostscript_info)
+            return
         if not self.input_file:
             self.show_status("请先选择PDF文件", success=False)
             return
@@ -377,20 +451,11 @@ class PDFOCRApp:
     def _do_ocr(self, output_path, lang_code, dpi):
         """后台线程：使用 ocrmypdf 执行 OCR"""
         try:
-            # ocrmypdf 进度回调
-            progress_state = {'current': 0}
-
-            def progress_callback(progress_percent, total_pages_current, total_pages_total):
-                """ocrmypdf 的进度回调，percent 为 0-1 之间的小数"""
-                progress_state['current'] = progress_percent
-                self._update_progress_from_ocr(progress_percent, total_pages_current, total_pages_total)
-
             ocrmypdf.ocr(
-                input_file=self.input_file,
-                output_file=output_path,
+                self.input_file,
+                output_path,
                 language=lang_code,
-                dpi=dpi,
-                progress_bar=progress_callback,
+                image_dpi=dpi,
                 # 跳过已有文本的页面（仅对纯扫描页做 OCR）
                 skip_text=True,
                 # 输出 PDF/A 格式以确保长期可读
@@ -398,9 +463,7 @@ class PDFOCRApp:
                 # 使用 HOCR 生成不可见文本层
                 pdf_renderer='hocr',
                 # 优化输出文件大小
-                optimize=1,
-                #  Jobs: 使用全部 CPU 核心加速
-                jobs=0)
+                optimize=1)
 
             self._update_progress_from_ocr(1.0, self.total_pages, self.total_pages)
             self.show_status("OCR 识别完成")
@@ -413,8 +476,13 @@ class PDFOCRApp:
                 f"共 {self.total_pages} 页\n"
                 f"保存到: {output_path}")
         except ocrmypdf.exceptions.MissingDependencyError:
-            self.show_status("Tesseract 引擎不可用", success=False)
-            self.show_info("缺少依赖", "Tesseract OCR 引擎未正确安装，请重新安装。")
+            gs_ok, gs_info = check_ghostscript()
+            if not gs_ok:
+                self.show_status("Ghostscript 引擎不可用", success=False)
+                self.show_info("缺少 Ghostscript", gs_info)
+            else:
+                self.show_status("Tesseract 引擎不可用", success=False)
+                self.show_info("缺少依赖", "Tesseract OCR 引擎未正确安装，请重新安装。")
         except ocrmypdf.exceptions.InputFileError:
             self.show_status("输入文件无效", success=False)
         except Exception as err:

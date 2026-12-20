@@ -16,7 +16,7 @@ def get_project_root():
     """返回项目根目录。"""
     if getattr(sys, 'frozen', False):
         return Path(sys._MEIPASS)
-    return Path(__file__).resolve().parent.parent
+    return Path(__file__).resolve().parents[2]
 
 
 def _resolve_base_class_path():

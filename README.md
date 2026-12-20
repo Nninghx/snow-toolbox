@@ -73,19 +73,14 @@ snow-toolbox/
 - **操作系统** Windows 11（开发测试平台）
 - **FFmpeg** 音频工具必需，Windows 下安装：`winget install ffmpeg`
 
-## 快速开始
+## 安装依赖
 
-### 安装依赖
+在项目根目录使用项目虚拟环境安装依赖：
 
-```bash
-pip install -r requirements.txt
+```powershell
+.venv\Scripts\python.exe -m pip install -r requirements.txt
 ```
 
-### 启动程序
-
-```bash
-python "San yuan Gong Ju_V4.py"
-```
 
 ## 更新日志(概况)
 
@@ -150,3 +145,12 @@ git add .
 git commit -m "V4版本更新"
 git push origin main
 ```
+
+## 使用开源项目
+
+OCR 引擎：
+```bash
+https://github.com/PaddlePaddle/PaddleOCR
+```
+
+## 测试报告

@@ -1,0 +1,198 @@
+================================================================================
+B站商城魔力赏商品详情页爬虫报告
+================================================================================
+
+【基础信息】
+商品ID: 13697983
+商品链接: https://mall.bilibili.com/neul-next/index.html?activeType=1&noTitleBar=1&page=magic-detail_detail&itemsId=13697983
+商品名称: 【垫长优选】纯白之翼！FIX白雪姬是超神！
+标签: None
+单价: ¥15.0
+状态: 在售
+库存充足: 是
+
+提示: 倡导理性消费 · 让热爱延续
+
+【抽卡选项】
+1发: ¥15 [库存✓]
+5发: ¥75 [库存✓]
+10发: ¥150 [库存✓]
+
+【概率分布】
+【超神款】：概率为【2.22%】
+【普通款】：概率为【97.78%】
+
+【奖池统计】
+总奖品数: 32
+普通款: 5个
+超神款: 27个
+
+价格范围: ¥15 - ¥4799
+平均价格: ¥847.66
+
+【奖池详情】
+--------------------------------------------------------------------------------
+
+【超神款】(27个)
+  01. 万代 飞翼零式改 白雪姬 成品模型
+      价格: ¥4799
+
+  02. 万代 MB 雪耀自由 成品模型
+      价格: ¥3313
+      预售: 预计到货时间：2027年03月31日
+
+  03. THREEZERO 超级阿斯拉达01 成品模型
+      价格: ¥3180
+
+  04. FREEing 洛琪希·米格路迪亚 兔女郎Ver. 正比手办
+      价格: ¥2335
+
+  05. 万代  MB 高达00 正义女神 II 成品模型
+      价格: ¥2100
+
+  06. 万代 METAL BUILD 初音未来 成品模型
+      价格: ¥1444
+
+  07. TAKARATOMY NL-02 飞天虎 G2配色Ver. 成品模型
+      价格: ¥1385
+
+  08. TAKARATOMY 我王凯牙 成品模型
+      价格: ¥1220
+
+  09. GSAS 科本斯 心动营养灌输中Ver. 正比手办
+      价格: ¥849
+      预售: 预计到货时间：2028年03月
+
+  10. TAKARATOMY 钢锁 动画色版 成品模型
+      价格: ¥820
+
+  11. GSC Big Daddy and Little Sister 正比手办
+      价格: ¥809
+      预售: 预计到货时间：2027年07月
+
+  12. Max Factory Racing Miku 2026Ver. 可动手办
+      价格: ¥669
+      预售: 预计到货时间：2027年11月
+
+  13. GSC 达阿特 拼装模型
+      价格: ¥611
+
+  14. TAKARATOMY 龙枪王 成品模型
+      价格: ¥565
+
+  15. 万代 R魂马克兔 黑兔 提坦斯 成品模型
+      价格: ¥528
+
+  16. 万代  MG高达RX-78-2 3.0 拼装模型
+      价格: ¥293
+
+  17. 万代 MG DOUBLE X高达 拼装模型
+      价格: ¥289
+
+  18. 万代 MG 死神高达 拼装模型
+      价格: ¥245
+
+  19. 万代 MG 突击高达 IWSP - 4200 拼装模型
+      价格: ¥221
+
+  20. 万代 拼装模型 拼装模型
+      价格: ¥214
+
+  21. 圣斯基 雪未来 拼装模型
+      价格: ¥199
+
+  22.  bandai RG 17 飞翼零式 掉毛 拼装模型
+      价格: ¥190
+      预售: 预计到货时间：2027年01月31日
+
+  23.  bandai RG 20 飞翼 拼装模型
+      价格: ¥190
+      预售: 预计到货时间：2027年01月31日
+
+  24. 万代 玫瑰·祖鲁 拼装模型
+      价格: ¥169
+
+  25. 万代 魔蟹 拼装模型
+      价格: ¥155
+
+  26. FuRyu 春乌菈菈 景品手办
+      价格: ¥129
+      预售: 预计到货时间：2027年06月
+
+  27. FuRyu 红月卡莲 景品手办
+      价格: ¥129
+      预售: 预计到货时间：2027年06月
+
+
+【普通款】(5个)
+  28. FEELALL 茉绪款 钥匙扣/小挂件
+      价格: ¥15
+
+  29. FEELALL 叶月款 钥匙扣/小挂件
+      价格: ¥15
+
+  30. FEELALL 音理款 钥匙扣/小挂件
+      价格: ¥15
+
+  31. FEELALL 月咏款 钥匙扣/小挂件
+      价格: ¥15
+
+  32. FEELALL 凪款 钥匙扣/小挂件
+      价格: ¥15
+
+
+【更多魔力赏】
+--------------------------------------------------------------------------------
+  01. [预售] 碧蓝航线角色合集！
+      价格: ¥15.0  魔力结晶: None
+      itemsId: 13696905
+      链接: https://mall.bilibili.com/neul-next/index.html?page=magic-detail_detail&activeType=1&noTitleBar=1&recId=null#itemsId=13696905
+
+  02. [预售] 4.9元抽手办！vol.2
+      价格: ¥4.9  魔力结晶: None
+      itemsId: 13695897
+      链接: https://mall.bilibili.com/neul-next/index.html?page=magic-detail_detail&activeType=1&noTitleBar=1&recId=null#itemsId=13695897
+
+  03. [预售] 4.9元抽你爱的景品！
+      价格: ¥4.9  魔力结晶: None
+      itemsId: 13667047
+      链接: https://mall.bilibili.com/neul-next/index.html?page=magic-detail_detail&activeType=1&noTitleBar=1&recId=null#itemsId=13667047
+
+  04. [预售] 最喜欢的魔法是花田魔法 4.9元抽葬送的芙莉莲
+      价格: ¥4.9  魔力结晶: None
+      itemsId: 13692175
+      链接: https://mall.bilibili.com/neul-next/index.html?page=magic-detail_detail&activeType=1&noTitleBar=1&recId=null#itemsId=13692175
+
+  05. [预售] 【周三限定】幸运UP！碧蓝航线 鲐 青花小町ver. -日本人形- 1/4手办是超神！vol.2
+      价格: ¥15.0  魔力结晶: None
+      itemsId: 13697718
+      链接: https://mall.bilibili.com/neul-next/index.html?page=magic-detail_detail&activeType=1&noTitleBar=1&recId=null#itemsId=13697718
+
+  06. [预售] 小懒严选vol.139
+      价格: ¥15.0  魔力结晶: None
+      itemsId: 13697207
+      链接: https://mall.bilibili.com/neul-next/index.html?page=magic-detail_detail&activeType=1&noTitleBar=1&recId=null#itemsId=13697207
+
+  07. [预售] VOCALOID 初音未来 唱响未来之声！
+      价格: ¥15.0  魔力结晶: None
+      itemsId: 13697564
+      链接: https://mall.bilibili.com/neul-next/index.html?page=magic-detail_detail&activeType=1&noTitleBar=1&recId=null#itemsId=13697564
+
+  08. [预售] 明日方舟！15元抽ALTER 明日方舟 黑 精英二ver. 手办！
+      价格: ¥15.0  魔力结晶: None
+      itemsId: 13695243
+      链接: https://mall.bilibili.com/neul-next/index.html?page=magic-detail_detail&activeType=1&noTitleBar=1&recId=null#itemsId=13695243
+
+  09. [预售] IPI 全铝磁轴键盘 以瞄准生 为电竞活！
+      价格: ¥5.0  魔力结晶: None
+      itemsId: 13697117
+      链接: https://mall.bilibili.com/neul-next/index.html?page=magic-detail_detail&activeType=1&noTitleBar=1&recId=null#itemsId=13697117
+
+  10. [预售] 4.9元抽GSC超人气Q版&粘土人
+      价格: ¥4.9  魔力结晶: None
+      itemsId: 13692968
+      链接: https://mall.bilibili.com/neul-next/index.html?page=magic-detail_detail&activeType=1&noTitleBar=1&recId=null#itemsId=13692968
+
+================================================================================
+爬取时间: 2026-12-20 20:24:22
+================================================================================

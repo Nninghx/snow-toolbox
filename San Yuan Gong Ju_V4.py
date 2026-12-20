@@ -41,8 +41,12 @@ class PathUtils:
             '归档版本': 'Archive version-V0',
         }
         sub_dir = category_map.get(category)
-        if category == 'PDF工具' and file_name == 'PDF chāi fēn-V4P.py':
-            py_path = os.path.join(base_dir, 'Official Version - V4', 'PDF tool-V4', file_name)
+        if category == 'PDF工具' and file_name in (
+            'PDF chāi fēn-V4P.py',
+            'PDF hé bìng-V4P.py',
+            'PDF fǎn zhuǎn yè miàn-V4P.py',
+        ):
+            py_path = os.path.join(base_dir, 'Official Version - V4 GUI', 'PDF tool-V4', file_name)
         elif sub_dir:
             py_path = os.path.join(base_dir, sub_dir, file_name)
         else:
@@ -123,8 +127,8 @@ class ToolLauncher:
         self.icon_path = icon_path
         self.tools = {
             'PDF工具': {
-                'PDF拆分': 'PDF chāi fēn-V4P.py',
-                'PDF合并': 'PDF hé bìng-V4P.py',
+                'PDF拆分（已测试）': 'PDF chāi fēn-V4P.py',
+                'PDF合并（已测试）': 'PDF hé bìng-V4P.py',
                 'PDF压缩': 'PDF yā suō-V4.py',
                 'PDF转Word': 'PDF zhuǎn Word-V4.py',
                 'PDF加水印': 'PDF jiā shuǐ yìn-V4.py',
@@ -133,7 +137,7 @@ class ToolLauncher:
                 'PDF合并为单页': 'PDF hé bìng wéi dān yè-V4.py',
                 'PDF删除页面': 'PDF shān chú yè miàn-V4.py',
                 'PDF旋转': 'PDF xuán zhuǎn-V4.py',
-                'PDF反转页面': 'PDF fǎn zhuǎn yè miàn-V4P.py',
+                'PDF反转页面（已测试）': 'PDF fǎn zhuǎn yè miàn-V4P.py',
                 'OCR PDF': 'OCR PDF-V4.py',
                 'PDF目录': 'PDF mù lù-V4.py',
                 'PDF元数据': 'PDF yuán shù jù-V4.py',

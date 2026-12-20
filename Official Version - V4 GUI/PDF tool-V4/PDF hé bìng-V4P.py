@@ -10,7 +10,7 @@ import pikepdf
 
 
 import sys, pathlib
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2]))
 from Core import PDFToolBase, APP_FONT_FAMILY, APP_ICON_PATH
 
 class PDFMergerApp:
