@@ -5,6 +5,7 @@ sys.dont_write_bytecode = True
 import os
 import threading
 import importlib.util
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
 import flet as ft
@@ -63,6 +64,25 @@ def run_startup_preflight():
 
 
 APP_FONT_FAMILY, APP_ICON_PATH = run_startup_preflight()
+
+
+def _split_pdf_batch(input_file, chunk_batch):
+    """由一个工作线程处理一批拆分任务，复用一次源 PDF 打开。"""
+    written = 0
+    with pikepdf.open(input_file) as src:
+        for output_file, start_index, end_index in chunk_batch:
+            dst = pikepdf.new()
+            try:
+                dst.pages.extend(src.pages[start_index:end_index])
+                tmp_path = f"{output_file}.tmp"
+                dst.save(tmp_path)
+            finally:
+                dst.close()
+            os.replace(tmp_path, output_file)
+            written += 1
+    return written
+
+
 class PDFSplitterApp:
     def __init__(self):
         self.page = None
@@ -70,6 +90,7 @@ class PDFSplitterApp:
         self.output_dir = None
         self.total_pages = 0
         self.font_family = APP_FONT_FAMILY
+        self.processing = False
 
     def build(self, page: ft.Page):
         self.page = page
@@ -311,6 +332,8 @@ class PDFSplitterApp:
         return sorted(set(ranges))
 
     def split_pdf(self, e):
+        if self.processing:
+            return
         if not self.input_file:
             self.show_status("请先选择PDF文件", success=False)
             return
@@ -387,6 +410,7 @@ class PDFSplitterApp:
         self.progress.value = 0
         self.progress.visible = True
         self.progress_text.value = f"0/{total_chunks}"
+        self.processing = True
         self.split_button.disabled = True
         self.show_status("正在拆分...")
 
@@ -408,23 +432,31 @@ class PDFSplitterApp:
         except Exception as err:
             self.show_status(f"拆分失败: {err}", success=False)
         finally:
+            self.processing = False
             self.split_button.disabled = False
             self.split_button.update()
 
     def _process_chunks(self, chunks, total_chunks):
-        """顺序写出拆分文件，只打开源 PDF 一次，减少额外对象分配。"""
+        """并行写出拆分文件；每个工作线程只解析一次源 PDF。"""
+        cpu_count = os.cpu_count() or 4
+        worker_count = min(16, cpu_count, total_chunks)
+
+        batches = [
+            chunks[index::worker_count]
+            for index in range(worker_count)
+        ]
+
         file_count = 0
         update_every = max(1, total_chunks // 100)
-        with pikepdf.open(self.input_file) as src:
-            for output_file, start_index, end_index in chunks:
-                dst = pikepdf.new()
-                dst.pages.extend(src.pages[start_index:end_index])
-
-                tmp_path = f"{output_file}.tmp"
-                dst.save(tmp_path)
-                os.replace(tmp_path, output_file)
-
-                file_count += 1
+        with ThreadPoolExecutor(
+                max_workers=worker_count,
+                thread_name_prefix="pdf-split") as executor:
+            futures = [
+                executor.submit(_split_pdf_batch, self.input_file, batch)
+                for batch in batches
+            ]
+            for future in as_completed(futures):
+                file_count += future.result()
                 if file_count % update_every == 0 or file_count == total_chunks:
                     self._update_progress(file_count, total_chunks)
 
