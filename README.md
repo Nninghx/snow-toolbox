@@ -4,7 +4,7 @@
 [![Python](https://img.shields.io/badge/Python-3.13.13-blue?logo=python)](https://www.python.org/downloads/release/python-31313/)
 [![License](https://img.shields.io/badge/License-Apache%202.0-red?logo=apache)](Core/LICENSE.txt)
 [![Platform](https://img.shields.io/badge/Platform-Windows%2011-0078D4?logo=windows)](https://www.microsoft.com/zh-hk/software-download/windows11)
-
+[![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](https://github.com/the-shop/mitnc/blob/main/LICENSE)
 > 宁幻雪 个人自用 Python 工具集合 —— 本地运行 · 免联网 · 零数据收集 · 隐私安全
 
 ## 项目简介
@@ -100,7 +100,7 @@ snow-toolbox/
 ## 许可协议
 
 **作者**：宁幻雪  
-**协议**：Apache License 2.0  
+**协议**：Apache License 2.0 与 MIT + NO CLAUDE License (MITNC-1.0)，本项目同时遵守这两个开源协议  
 **联系**：[Bilibili 主页](https://space.bilibili.com/556216088)  
 **授权宣传** ：[Bilibili 主页](https://space.bilibili.com/3546580200196227)
 
@@ -119,6 +119,8 @@ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 See the License for the specific language governing permissions and
 limitations under the License.
 ```
+
+附加协议：LicenseRef-MITNC-1.0
 
 ## 免责声明
 
@@ -148,10 +150,5 @@ git push origin main
 ```
 
 ## 使用开源项目
-
-OCR 引擎：
-```bash
-https://github.com/PaddlePaddle/PaddleOCR
-```
 
 ## 测试报告
